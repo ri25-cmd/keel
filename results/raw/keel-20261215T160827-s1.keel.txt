@@ -1,0 +1,5 @@
+keeld  mode=keel  cpus=2  bound=0.90
+control      control  prio 30  threads  0  cpu   0.0%  starved  got 0.0% of 10.0% needed; perception used 0.0% at prio 40
+monitor      safety   prio 20  threads  1  cpu   0.0%  starved  got 0.0% of 5.0% needed; control used 0.0% at prio 30
+    pid 1617944 tid 2 FIFO 20 budget 0 us
+perception   ai       prio 40  threads  0  cpu   0.0%  ok       

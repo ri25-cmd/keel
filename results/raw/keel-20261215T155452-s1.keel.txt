@@ -1,0 +1,15 @@
+keeld  mode=keel  cpus=2  bound=0.90
+control      control  prio 30  threads  0  cpu   5.8%  starved  got 5.8% of 10.0% needed; perception used 83.8% at prio 40
+monitor      safety   prio 20  threads  2  cpu   5.0%  ok       
+    pid 2039833 tid 1 FIFO 63 budget 0 us
+    pid 2039833 tid 2 FIFO 20 budget 0 us
+perception   ai       prio 40  threads  9  cpu  83.8%  violated 83.8% > 60% while 'control' starved
+    pid 2068504 tid 1 SPORADIC 40 budget 1333 us
+    pid 2068504 tid 2 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 3 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 4 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 5 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 6 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 7 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 8 SPORADIC 5 budget 1333 us
+    pid 2068504 tid 9 SPORADIC 5 budget 1333 us

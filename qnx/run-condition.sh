@@ -29,9 +29,13 @@
 set -u
 COND=${1:?condition}; VIEW=${2:?viewer host}; SECS=${3:-40}; SEED=${4:-7}
 case $COND in control-first|priority|native-sporadic|keel) ;; *) echo "unknown condition $COND" >&2; exit 2 ;; esac
-BIN=${BIN:-/tmp/keel}; OUT=$BIN/results; mkdir -p "$OUT"
+BIN=${BIN:-/tmp/keel}; DEST=$BIN/results; mkdir -p "$DEST"
+# Record into /dev/shmem (RAM, served by the kernel): when the AI saturates every CPU at
+# prio 40, the disk driver's interrupt thread does not run, and a writer to /tmp blocks
+# (measured: 87 s in R5). The run is copied to $DEST after the AI is stopped.
+OUT=/dev/shmem/keel-run; rm -rf "$OUT"; mkdir -p "$OUT"
 CTL_PRIO=30; [ "$COND" = control-first ] && CTL_PRIO=50
-AI_PRIO=40; MON_PRIO=20; LIMIT=60; PERIOD_US=10000
+AI_PRIO=40; MON_PRIO=20; LIMIT=60; PERIOD_US=${PERIOD_US:-10000}   # contract period (2 ms measured worse on QEMU: results/raw/keel-20261215T160827-s1)
 case ${WORKLOAD:-spin} in
   infer) POOL="$BIN/infer" ;;
   *)     POOL="$BIN/keelprobe pool" ;;
@@ -50,12 +54,12 @@ i=0; while [ ! -e /dev/keel ] && [ $i -lt 50 ]; do sleep 1; i=$((i + 1)); done
 
 NCPU=$(sed -n 's/.*cpus=\([0-9]*\).*/\1/p' /dev/keel | head -1)
 [ -n "$NCPU" ] || NCPU=$($BIN/keelprobe share $$ 1 | sed -n 's/.*_of_\([0-9]*\)_cpus.*/\1/p')
-BUDGET_US=$((LIMIT * NCPU * PERIOD_US / 100 / 2)); [ $BUDGET_US -gt 9500 ] && BUDGET_US=9500
+BUDGET_US=$((LIMIT * NCPU * PERIOD_US / 100 / 2)); [ $BUDGET_US -gt $((PERIOD_US * 95 / 100)) ] && BUDGET_US=$((PERIOD_US * 95 / 100))
 
 kw() { echo "$1" > /dev/keel || { echo "/dev/keel refused: $1" >&2; cat /dev/keel >&2; exit 1; }; }
 kw "contract name=control role=control prio=$CTL_PRIO reserve=1ms/5ms"
 kw "contract name=monitor role=safety prio=$MON_PRIO reserve=2ms/20ms"
-kw "contract name=perception role=ai prio=$AI_PRIO low=5 limit=$LIMIT% period=10ms"
+kw "contract name=perception role=ai prio=$AI_PRIO low=5 limit=$LIMIT% period=$((PERIOD_US / 1000))ms"
 if [ "$COND" = keel ]; then kw "mode keel"; else kw "mode observe"; fi
 
 {
@@ -80,10 +84,16 @@ case $COND in
   native-sporadic) $POOL 2 8 3000 $AI_PRIO $BUDGET_US $PERIOD_US > "$RUN.pool.txt" & ;;
   *)               $POOL 2 8 3000 $AI_PRIO > "$RUN.pool.txt" & ;;
 esac
-kw "attach perception $!"
+AIPID=$!
+# Watchdog: the AI is stopped when the run is over even if something below blocks.
+( sleep $((SECS + 5)); kill -9 $AIPID 2>/dev/null ) & WD=$!   # shell builtin: no process to spawn
+kw "attach perception $AIPID"
 
 wait $PLANT                               # the plant ends the run after $SECS
 cat /dev/keel > "$RUN.keel.txt"
 for p in keelprobe infer keel_ctl; do slay $p >/dev/null 2>&1; done
 kill $KEELD 2>/dev/null; wait $KEELD 2>/dev/null
+kill $WD 2>/dev/null
+cp "$OUT"/* "$DEST"/ && rm -rf "$OUT"
+RUN=$DEST/$(basename "$RUN")
 echo "run complete: $RUN.*"

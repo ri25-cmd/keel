@@ -1,0 +1,10 @@
+mkdir: '/dev/shmem/keel-run': Function not implemented
+keeld: /dev/keel ready, 2 CPUs, utilisation bound 0.90, telemetry -> 10.0.2.2:7402
+keel_plant: native-sporadic, seed 1, 40 s, trace /dev/shmem/keel-run/native-sporadic-20261215T162009-s1.csv
+keel_ctl: pid 1155096 prio 30 period 5000 us work 1000 us -> 10.0.2.2:7400
+{"condition":"native-sporadic","seed":1,"seconds":40.0,"balanceLost":true,"lostAtS":9.658,"maxAbsThetaDeg":90.00,"maxCmdGapMs":30995.9,"acts":1312,"ctlMisses":372,"worldStalls":0,"t0Ns":14088816793}
+MsgSend sense: Bad file descriptor
+keel_ctl: 1312 cycles, 372 misses
+rm: chmod '/dev/shmem/keel-run' to 0700: No such file or directory
+rm: /dev/shmem/keel-run: No such file or directory
+run complete: /tmp/keel/results/native-sporadic-20261215T162009-s1.*

@@ -130,7 +130,8 @@ static void *physics(void *arg)
             if (!P.lost && fabs(P.s[2]) > LOST_RAD) { P.lost = 1; P.lost_at = P.t; }
             if (fabs(P.s[2]) > P.max_abs_th) P.max_abs_th = fabs(P.s[2]);
         }
-        uint64_t gap = P.last_cmd_wall ? now - P.last_cmd_wall : 0;
+        uint64_t lc = P.last_cmd_wall;   /* set by the receive thread: may be newer than now */
+        uint64_t gap = (lc && now > lc) ? now - lc : 0;
         if (P.t > 3.0 && gap > P.max_gap_ns) P.max_gap_ns = gap;   /* after warm-up */
         if (trace && now - last_trace >= 1000000000ull / TRACE_HZ) {
             last_trace = now;
