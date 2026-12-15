@@ -1,0 +1,8 @@
+#!/bin/sh
+# Build (once) and run the host-side contract checker. See tools/keel-admit.c.
+HERE=$(cd "$(dirname "$0")/.." && pwd); BIN=$HERE/build/host/keel-admit
+if [ ! -x "$BIN" ] || [ "$HERE/qnx/keeld.c" -nt "$BIN" ] || [ "$HERE/tools/keel-admit.c" -nt "$BIN" ]; then
+  mkdir -p "$(dirname "$BIN")"
+  ${CC:-cc} -O2 -Wall -Wno-unused-function -DKEEL_UNIT_TEST -I"$HERE/tests/stubs" -o "$BIN" "$HERE/tools/keel-admit.c" -lm -lpthread || exit 2
+fi
+exec "$BIN" "$@" 2>/dev/null

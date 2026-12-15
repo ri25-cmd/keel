@@ -1,0 +1,29 @@
+#!/bin/sh
+# keel-run: start an unmodified program under a KEEL workload contract.
+#
+#   keel-run <contract> [--] <program> [args...]
+#
+# The shell attaches its own pid to the contract and then exec()s the program,
+# which keeps that pid. The program is therefore under contract from its first
+# instruction, and every thread it creates later is found by keeld within one
+# enforcement period (20 ms) and given its share of the workload budget.
+# Nothing is recompiled, relinked, preloaded or wrapped at run time.
+#
+# Examples:
+#   keel-run perception /opt/ai/detector --model yolo.tflite
+#   keel-run mapping -- ros2 run slam_toolbox async_slam_toolbox_node
+#
+# For a process that is already running:  echo "attach <contract> <pid>" > /dev/keel
+# Requires keeld to be running and the contract to have been admitted.
+set -u
+[ $# -ge 2 ] || { echo "usage: keel-run <contract> [--] <program> [args...]" >&2; exit 2; }
+CONTRACT=$1; shift
+[ "$1" = "--" ] && shift
+DEV=${KEEL_DEV:-/dev/keel}
+[ -e "$DEV" ] || { echo "keel-run: $DEV not found: is keeld running?" >&2; exit 1; }
+if ! echo "attach $CONTRACT $$" > "$DEV"; then
+  echo "keel-run: keeld refused 'attach $CONTRACT $$':" >&2
+  grep -i "error\|reject" "$DEV" >&2
+  exit 1
+fi
+exec "$@"
