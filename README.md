@@ -75,7 +75,7 @@ node host/plant.mjs --remote   # workstation: http://localhost:8080 (live), /com
 
 ```sh
 keeld &                                                      # as root; /dev/keel is 0600 (-g gid for 0660)
-sed "s/#.*//" examples/robot.conf > /dev/keel                # admit contracts, comments stripped (a refusal fails the write: ENOSPC)
+cat examples/robot.conf > /dev/keel                           # admit contracts; comments are ignored (a refusal fails the write: ENOSPC)
 keel-run perception /opt/ai/detector --model net.tflite      # new program, under contract from its first instruction
 echo "attach perception 4110" > /dev/keel                    # or a process that is already running
 echo "mode keel" > /dev/keel                                 # enforce ("mode observe" measures only)

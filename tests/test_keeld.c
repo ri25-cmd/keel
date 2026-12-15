@@ -372,10 +372,21 @@ TEST(test_feed_lines)
     CHECK(feed_lines(line, &ll, "mode keel\nbogus\nmode observe\n", 30) == EINVAL && K.enforce == 1, "stops at first bad line");
 }
 
+TEST(test_comments)
+{
+    reset(2);
+    CHECK(cmd("# a comment") == EOK, "comment line accepted");
+    CHECK(cmd("   ") == EOK, "blank line accepted");
+    CHECK(cmd("contract name=perception role=ai prio=40 limit=60%   # trailing comment") == EOK, "trailing comment stripped");
+    CHECK(find_group("perception") && fabs(find_group("perception")->limit - 0.6) < 1e-9, "contract parsed despite comment");
+    CHECK(cmd("contract name=x prio=30 reserve=1ms/5ms\r") == EOK, "CRLF line accepted");
+}
+
 int main(void)
 {
     struct { const char *name; void (*fn)(void); } tests[] = {
         { "parse_dur", test_parse_dur },
+        { "comments and blank lines", test_comments },
         { "contract parser", test_contract_parser },
         { "admission", test_admission },
         { "budget division", test_budget_division },

@@ -257,7 +257,11 @@ static int cmd_attach(char *args, int detach)
 static int handle_command(char *line)
 {
     K.last_error[0] = 0;
-    while (*line == ' ') line++;
+    while (*line == ' ' || *line == '\t') line++;
+    char *hash = strchr(line, '#'); if (hash) *hash = 0;      /* contract files may carry comments */
+    size_t len = strlen(line);
+    while (len && (line[len - 1] == ' ' || line[len - 1] == '\t' || line[len - 1] == '\r')) line[--len] = 0;
+    if (!*line) return EOK;                                     /* blank or comment-only line */
     if (!strncmp(line, "contract ", 9)) return cmd_contract(line + 9);
     if (!strncmp(line, "attach ", 7)) return cmd_attach(line + 7, 0);
     if (!strncmp(line, "detach ", 7)) return cmd_attach(line + 7, 1);

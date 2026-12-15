@@ -287,6 +287,10 @@ function drawScrub() {
 function frame(now) {
   if (play.on) { play.t = Math.min(T_END, play.t + (now - play.last) / 1000 * play.speed); if (play.t >= T_END) { play.on = false; $('play').textContent = 'REPLAY'; } }
   play.last = now;
+  draw();
+  requestAnimationFrame(frame);
+}
+function draw() {
   if (P.a && P.b) {
     for (const [k, el] of [['a', $('A')], ['b', $('B')]]) {
       drawStage(el.querySelector('[data-stage]'), P[k], play.t);
@@ -296,7 +300,6 @@ function frame(now) {
     $('clock').innerHTML = `${play.t.toFixed(1)} <small>/ ${T_END.toFixed(0)} s</small>`;
     drawScrub();
   }
-  requestAnimationFrame(frame);
 }
 
 document.querySelectorAll('.vs button').forEach((x) => { x.onclick = () => { const q = new URLSearchParams(location.search); q.set('ca', x.dataset.c); q.delete('a'); location.search = q; }; });
@@ -305,7 +308,11 @@ document.querySelectorAll('[data-s]').forEach((b) => { if (b.tagName === 'BUTTON
 $('scrub').parentElement.onpointerdown = (e) => { const r = e.currentTarget.getBoundingClientRect(); play.t = Math.max(0, Math.min(T_END, (e.clientX - r.left) / r.width * T_END)); };
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('play').click(); } if (e.key === 'r') { play.t = 0; play.on = true; $('play').textContent = 'PAUSE'; } });
 const q0 = new URLSearchParams(location.search); if (q0.has('t')) { play.t = Number(q0.get('t')); play.on = q0.get('play') === '1'; $('play').textContent = play.on ? 'PAUSE' : 'PLAY'; }
-load().then(() => requestAnimationFrame(frame)).catch((e) => { document.querySelector("main").innerHTML = `<p class="cap" style="padding:48px 36px;color:#e5a03c">Replay failed: ${esc(e.message)}</p>`; });
+// ?render=1: no clock. tools/video/render.mjs sets the time of every frame itself, so the video is
+// frame-exact and independent of how fast the machine renders.
+const RENDER = new URLSearchParams(location.search).has('render');
+window.keelFrame = (t) => { play.t = t; play.on = false; draw(); return T_END; };
+load().then(() => { window.keelReady = true; if (!RENDER) requestAnimationFrame(frame); }).catch((e) => { document.querySelector("main").innerHTML = `<p class="cap" style="padding:48px 36px;color:#e5a03c">Replay failed: ${esc(e.message)}</p>`; });
 addEventListener("error", (e) => { document.title = "ERR " + e.message; });
 </script>
 </body>
