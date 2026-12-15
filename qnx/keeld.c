@@ -99,7 +99,7 @@ static struct {
     struct sockaddr_in tel; int tel_fd;
     FILE *log;
     uint64_t self_prev; double self_share;
-    char host_json[160];
+    char host_json[512];
 } K = { .mx = PTHREAD_MUTEX_INITIALIZER, .ubound = 0.90, .host_json = "\"host\":null" };
 
 static uint64_t ts_ns(const struct timespec *t) { return (uint64_t)t->tv_sec * 1000000000ull + (uint64_t)t->tv_nsec; }
@@ -548,8 +548,9 @@ static size_t render_text(char *b, size_t n)
     return o < n ? o : n - 1;
 }
 
-static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
+static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *vocb)
 {
+    iofunc_ocb_t *ocb = vocb;   /* RESMGR_OCB_T is void: the standard iofunc OCB */
     int st = iofunc_read_verify(ctp, msg, ocb, NULL);
     if (st != EOK) return st;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
@@ -566,8 +567,9 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
     return _RESMGR_NPARTS(1);
 }
 
-static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
+static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *vocb)
 {
+    iofunc_ocb_t *ocb = vocb;   /* RESMGR_OCB_T is void: the standard iofunc OCB */
     int st = iofunc_write_verify(ctp, msg, ocb, NULL);
     if (st != EOK) return st;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;

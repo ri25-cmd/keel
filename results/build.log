@@ -1,0 +1,55 @@
+# qcc build 2026-12-15T15:18:48Z
+cc: targets available in ~/qnx800/host/linux/x86_64/etc/qcc:
+	12.2.0,gcc_ntoaarch64le_cxx
+	12.2.0,gcc_ntox86_64	(default)
+	12.2.0,gcc_ntoaarch64le
+Linux (build-host) 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
++ qcc keeld
+./qnx/keeld.c: In function 'main':
+./qnx/keeld.c:613:70: warning: '%s' directive output may be truncated writing up to 256 bytes into a region of size between 241 and 497 [-Wformat-truncation=]
+  613 |     snprintf(K.host_json, sizeof K.host_json, "\"host\":{\"os\":\"%s %s\",\"arch\":\"%s\",\"cpus\":%u}",
+      |                                                                      ^~
+  614 |              u.sysname, u.release, u.machine, K.ncpu);
+      |                         ~~~~~~~~~                                     
+./qnx/keeld.c:613:5: note: 'snprintf' output between 37 and 814 bytes into a destination of size 512
+  613 |     snprintf(K.host_json, sizeof K.host_json, "\"host\":{\"os\":\"%s %s\",\"arch\":\"%s\",\"cpus\":%u}",
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  614 |              u.sysname, u.release, u.machine, K.ncpu);
+      |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++ qcc keel_ctl
+./qnx/keel_ctl.c:67:15: warning: 'get_f64' defined but not used [-Wunused-function]
+   67 | static double get_f64(const uint8_t *b)     { double v; memcpy(&v, b, 8); return v; }
+      |               ^~~~~~~
+./qnx/keel_ctl.c:66:17: warning: 'get_u32' defined but not used [-Wunused-function]
+   66 | static uint32_t get_u32(const uint8_t *b)   { uint32_t v; memcpy(&v, b, 4); return v; }
+      |                 ^~~~~~~
+./qnx/keel_ctl.c:65:13: warning: 'put_f64' defined but not used [-Wunused-function]
+   65 | static void put_f64(uint8_t *b, double v)   { memcpy(b, &v, 8); }
+      |             ^~~~~~~
+./qnx/keel_ctl.c:64:13: warning: 'put_u64' defined but not used [-Wunused-function]
+   64 | static void put_u64(uint8_t *b, uint64_t v) { memcpy(b, &v, 8); }
+      |             ^~~~~~~
+./qnx/keel_ctl.c:63:13: warning: 'put_u32' defined but not used [-Wunused-function]
+   63 | static void put_u32(uint8_t *b, uint32_t v) { memcpy(b, &v, 4); }
+      |             ^~~~~~~
++ qcc keel_plant
+./qnx/keel_plant.c: In function 'main':
+./qnx/keel_plant.c:253:37: warning: '%s' directive output may be truncated writing up to 119 bytes into a region of size between 100 and 299 [-Wformat-truncation=]
+  253 |     snprintf(path, sizeof path, "%s/%s.csv", outdir, runname);
+      |                                     ^~               ~~~~~~~
+./qnx/keel_plant.c:253:5: note: 'snprintf' output between 6 and 324 bytes into a destination of size 300
+  253 |     snprintf(path, sizeof path, "%s/%s.csv", outdir, runname);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./qnx/keel_plant.c:273:37: warning: '%s' directive output may be truncated writing up to 119 bytes into a region of size between 100 and 299 [-Wformat-truncation=]
+  273 |     snprintf(path, sizeof path, "%s/%s.json", outdir, runname);
+      |                                     ^~                ~~~~~~~
+./qnx/keel_plant.c:273:5: note: 'snprintf' output between 7 and 325 bytes into a destination of size 300
+  273 |     snprintf(path, sizeof path, "%s/%s.json", outdir, runname);
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++ qcc keelprobe
++ qcc infer
+./build/x86_64/infer:      ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=6eda89863a13e285c6afc5ab7bcc0564, with debug_info, not stripped
+./build/x86_64/keel_ctl:   ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=c73efe357f22ecc87ff1a3cdf6408384, with debug_info, not stripped
+./build/x86_64/keel_plant: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=0149f6cd8f43732b6df6d38407983efd, with debug_info, not stripped
+./build/x86_64/keeld:      ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=c7a178a00421df9b5ce4ebb4d8385d61, with debug_info, not stripped
+./build/x86_64/keelprobe:  ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=1eb981e4beab2449f6f28c1089776ea7, with debug_info, not stripped
