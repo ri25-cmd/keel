@@ -255,7 +255,7 @@ function loadRun(id) {
   // keelprobe ctl: t_s counts seconds from the monitor's own start, ~0.1 s after the plant's t = 0
   const monitor = readLines(`${base}.monitor.csv`).slice(1).map((l) => l.split(',').map(Number)).map((r) => ({ t: r[0], missPct: r[3], worstLateUs: r[4] }));
   // run configuration logged on the target by run-condition.sh (KEY=VALUE lines)
-  const config = Object.fromEntries(readLines(`${base}.config.txt`).map((l) => l.match(/^([A-Z_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
+  const config = Object.fromEntries([...readLines(`${base}.config.txt`).join(' ').matchAll(/([A-Za-z_]+)=([^\s]+)/g)].map((m) => [m[1], m[2]]));
   return { id, summary, config, aligned: t0 != null, trace, windows, creates, work, monitor };
 }
 

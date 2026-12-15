@@ -113,8 +113,9 @@ let T_END = 40;
 async function load() {
   const q = new URLSearchParams(location.search);
   let a = q.get('a'), b = q.get('b');
+  const runs = await (await fetch('/api/results')).json();
+  document.querySelectorAll('.vs button').forEach((x) => { x.disabled = !runs.some((r) => r.condition === x.dataset.c); x.classList.toggle('on', x.dataset.c === (q.get('ca') ?? 'native-sporadic')); });
   if (!a || !b) {
-    const runs = await (await fetch('/api/results')).json();
     const latest = (c) => runs.filter((r) => r.condition === c).at(-1)?.id;
     a = a ?? latest(q.get('ca') ?? 'native-sporadic'); b = b ?? latest(q.get('cb') ?? 'keel');
     document.querySelectorAll('.vs button').forEach((x) => { x.classList.toggle('on', x.dataset.c === (q.get('ca') ?? 'native-sporadic')); x.disabled = !latest(x.dataset.c); });
@@ -137,8 +138,8 @@ async function load() {
         <div class="st" data-s="rate"><div class="v">—</div><div class="k">controller commands / s<br>200 required</div></div>
         <div class="st" data-s="gap"><div class="v">—</div><div class="k">command gap now<br>ms · falls past ~300</div></div>
         <div class="st" data-s="mon"><div class="v">—</div><div class="k">safety monitor<br>deadline misses</div></div>
-        <div class="st" data-s="ai"><div class="v">—</div><div class="k">AI CPU share<br>contract 60%</div></div>
-        <div class="st" data-s="work"><div class="v">—</div><div class="k">AI useful work<br>M units / s</div></div>
+        <div class="st" data-s="ai"><div class="v">—</div><div class="k">AI CPU share<br>60% contract + idle</div></div>
+        <div class="st" data-s="work"><div class="v">—</div><div class="k">${r.config?.workload === 'infer' ? 'AI throughput<br>NN frames / s' : 'AI useful work<br>M units / s'}</div></div>
       </div>
       <div class="lanes"><canvas data-lanes></canvas></div>`;
   }
@@ -264,7 +265,7 @@ function updatePane(el, r, t) {
   const mon = at(r.monitor, t); setStat(el, 'mon', mon ? `${mon.missPct.toFixed(0)}<small>%</small>` : null, mon && mon.missPct > 0);
   const w = at(r.windows, t), ai = w?.groups.find((g) => g.role === 'ai');
   setStat(el, 'ai', ai ? `${(ai.cpu * 100).toFixed(0)}<small>%</small>` : null, ai && ai.cpu > 0.62);
-  const wk = at(r.work, t); setStat(el, 'work', wk ? (wk.units / 1e6).toFixed(2) : null);
+  const wk = at(r.work, t); setStat(el, 'work', wk ? (r.config?.workload === 'infer' ? Math.round(wk.units).toLocaleString('en') : (wk.units / 1e6).toFixed(2)) : null);
   const mc = el.querySelector('[data-mon]'), starved = mon && mon.missPct > 0;
   mc.className = `chip ${starved ? 'fell' : ''}`; mc.textContent = starved ? 'SAFETY MONITOR MISSING DEADLINES' : '';
   const chip = el.querySelector('[data-chip]'), lost = r.summary.balanceLost && t >= r.summary.lostAtS, done = t >= r.summary.seconds - 0.05;

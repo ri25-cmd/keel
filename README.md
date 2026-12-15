@@ -12,10 +12,10 @@ per-workload contract: it **admits** contracts only if every reserve still fits,
 budget across however many threads a workload has, and **measures** what each workload actually
 received. Programs under contract are not modified, recompiled or relinked.
 
-> **Status (15 Dec 2026).** All code is written and unit-tested on Linux against stand-in QNX headers
-> (123 checks). **No QNX run has happened yet**: QNX SDP 8.0 was still being installed. Every number in
-> *Results* is a `[[R:…]]` placeholder until it is measured on the target, and the QNX API assumptions
-> listed under *Limitations* are unverified until then.
+> **Status (15 Dec 2026).** Built with QNX SDP 8.0 (`qcc`, gcc 12.2 for x86_64) and run on **QNX 8.0.0 x86_64,
+> 2 vCPUs, QEMU/KVM**. Every number below comes from files the target wrote, in [results/raw](results/raw), summarised
+> by `tools/summarize.mjs` into [results/SUMMARY.md](results/SUMMARY.md). Runs that failed are listed there too.
+> This is a hackathon-scale evidence set: 1 to 2 runs per condition, on a VM rather than hardware.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · QNX APIs by file and line:
 [docs/QNX_APIS.md](docs/QNX_APIS.md) · Codelab: [docs/CODELAB.md](docs/CODELAB.md)
@@ -122,17 +122,49 @@ identical. Each run writes `<run>.config.txt` (uname, NCPU, budgets, priorities,
 
 ## Results
 
-Not yet measured. Every value below is filled from `results/raw/` after the runs, and only then.
+Same binaries, same seed, the same unmodified neural-network pool (`experiment/infer.c`: 3 dense layers,
+256 wide, batch 16). The pool starts with 2 threads at t = 3 s and adds one every 3 s up to 8. The controller
+runs at prio 30, below the AI at 40. The safety monitor runs at prio 20. Native sporadic gets the budget that
+is exactly right for 2 threads, 6 ms / 10 ms per thread. KEEL gets one contract of 60 % of the machine.
 
-| Condition | Balance held (runs) | Monitor misses | Max controller gap | AI CPU share | AI useful work |
-|---|---|---|---|---|---|
-| control-first | [[R:cf.held]] | [[R:cf.mon]] | [[R:cf.gap]] | [[R:cf.ai]] | [[R:cf.work]] |
-| priority | [[R:pr.held]] | [[R:pr.mon]] | [[R:pr.gap]] | [[R:pr.ai]] | [[R:pr.work]] |
-| native-sporadic | [[R:ns.held]] | [[R:ns.mon]] | [[R:ns.gap]] | [[R:ns.ai]] | [[R:ns.work]] |
-| keel | [[R:k.held]] | [[R:k.mon]] | [[R:k.gap]] | [[R:k.ai]] | [[R:k.work]] |
+| condition (QNX 8.0, 2 CPUs) | pole | longest controller gap | safety monitor deadlines missed | AI CPU (mean) | NN frames / s at 8 threads | run |
+|---|---|---|---|---|---|---|
+| **native-sporadic** | **fell at 9.7 s** | **31.0 s** (the controller got no CPU) | **91.9 %** | 82 % | 8,602 | [native-sporadic-20261215T162009-s1](results/raw) |
+| **keel** | held, max tilt 2.1° | 54 ms | **1.7 %** | 81 % | 6,653 | [keel-20261215T155452-s1](results/raw) |
+| **keel** (repeat) | held, max tilt 2.1° | (not recorded) | **3.2 %** | 80 % | 5,911 | [keel-20261215T160623-s1](results/raw) |
+| control-first, priority | did not complete | | | | | see below |
 
-Feasibility probe (Part A): R1 [[R:R1]], R3 [[R:R3]], R5 [[R:R5]], R6 [[R:R6]], R7 [[R:R7]].
-keeld's own CPU: [[R:selfCpu]]. Enforcement delay (thread `create` to `apply`): [[R:delay]].
+- **The workload bound holds as the pool grows.** Under KEEL the AI's CPU stayed between 77 % and 83 % from 3 to
+  9 threads. keeld re-divided the budget from 4.0 ms to 1.33 ms per thread. Under native sporadic, every new thread
+  brought its own 6 ms (R5 below).
+- **"60 %" is the AI's time above the controller and the monitor, not its total.** When its budget is spent,
+  an AI thread runs on at priority 5 and soaks up CPU nobody else wants (R3). The AI's 80 % is that 60 % plus
+  otherwise idle time, which is why the monitor still meets its deadlines.
+- **The price of KEEL is throughput and controller jitter.** NN throughput was 6,653 frames/s against 8,602 under
+  native sporadic. The controller, running *below* the AI, missed 31 % of its 5 ms deadlines (1,820 of 5,902
+  cycles), because a 10 ms contract period lets the AI run for several milliseconds at a stretch. Its rate fell from 200 to about
+  120 commands/s as the pool grew, and the pole held. Under native sporadic it delivered none for 31 s.
+- **A 2 ms contract period made things worse:** the pole fell at 21.5 s and the monitor missed 70 %
+  ([keel-20261215T160827-s1](results/raw)). Per-thread budgets of about 270 µs are below what sporadic accounting
+  enforces well on this VM.
+- **The uncapped baselines took the target down.** With 8 FIFO-40 threads on both CPUs, the target stopped
+  answering, even on a priority-62 management sshd: QNX's network and disk drivers' interrupt threads run below 40.
+  Three attempts at `control-first` and `priority` produced no data.
+- **keeld's cost:** 0.17–0.21 % of the machine. **Enforcement delay**, from a new thread's `create` to keeld's
+  `SchedSet` on it: median 5.9–12.8 ms, maximum 17.5–19.7 ms, within the 20 ms discovery period.
+
+Feasibility probe (Part A), measured on QNX 8.0.0 x86_64, 2 vCPUs (QEMU/KVM), raw output
+[results/raw/probe-20261215T155126.txt](results/raw/probe-20261215T155126.txt). Shares are % of both CPUs, 1 s samples.
+
+| test | question | result on QNX 8.0 |
+|---|---|---|
+| R1 | Can one process put another's threads on SCHED_SPORADIC with SchedSet? | **Yes.** Victim (FIFO 10) under an uncapped rogue (FIFO 40, 2 threads): **0.0 %**. After an external 3 ms / 10 ms cap: victim **61–63 %**, rogue **36 %** (budget predicts 30 %: ~6 points overshoot on this VM). |
+| R7 | Is re-applying the same budget at 100 Hz harmless? | **Yes.** Victim 62–63 %, unchanged. |
+| R3 | Is a budget a ceiling or a reservation? | **A ceiling under contention only.** Capped rogue alone: **98.9 %** (exhausted threads run on at the low priority). |
+| R5 | Does a correctly sized native sporadic pool stay bounded as it grows 2 → 8? | **No.** Creator SPORADIC 6 ms / 10 ms (right for 2 threads on 2 CPUs). Victim 35–50 % at 2–3 threads, **0.0 % from the 4th thread on**: every new thread brings its own 6 ms. With 4 threads the starved filesystem also blocked a prio-63 writer for **87 s**. |
+| R6 | Do threads created after an external cap inherit it? | **They inherit the policy** (`create,…,policy=SPORADIC` in the log), so the per-thread cap follows them, and the aggregate still escapes: victim **0.0 %** from 4 threads. |
+
+This is the gap KEEL closes: QNX enforces budgets per thread, exactly and externally (R1, R7); nothing bounds a workload whose thread count changes (R5, R6).
 
 ## Limitations (stated, not hidden)
 
@@ -147,10 +179,15 @@ keeld's own CPU: [[R:selfCpu]]. Enforcement delay (thread `create` to `apply`): 
 - **QEMU timing.** The host can take CPU from the guest at any moment; results are from a VM, not hardware.
 - `release` restores threads to `SCHED_FIFO` at the contract priority, not their original policy.
   At most 64 threads per group are governed; more are ignored.
-- **Unverified until the first QNX run:** `/proc/<pid>/ctl` as the device for `DCMD_PROC_TIDSTATUS`;
-  whether `procfs_status.priority` is the base or a boosted priority; `SchedSet` on another process's threads
-  needing only root; `sched_ss_max_repl = 8` within the kernel limit; `ClockId(pid, 0)` giving the process
-  CPU clock; `resmgr_msgget` reading beyond `msg_max_size`.
+- **Verified on QNX 8.0:**
+  - `DCMD_PROC_TIDSTATUS` on `/proc/<pid>/ctl` discovers every thread.
+  - Root can apply `SchedSet` to another process's threads (R1).
+  - `sched_ss_max_repl = 8` is accepted.
+  - `ClockId(pid, 0)` measures process CPU.
+  - `procfs_status.priority` is the *current* priority: a thread that has spent its budget reads as 5.
+- **Not verified:** `resmgr_msgget` beyond `msg_max_size`, because the scripts write one line at a time.
+- **keeld's telemetry `sendto` can block when the network stack is starved.** In the uncapped baselines this
+  stalled `/dev/keel`. A real deployment should keep telemetry outside the lock.
 - **The plant is simulated.** The controller, its scheduling and its timing are real QNX behaviour; the
   cart and pole are not.
 
