@@ -83,8 +83,8 @@ const DEG = 180 / Math.PI, $ = (id) => document.getElementById(id);
 const LABEL = {
   'control-first': ['Controller above the AI', 'controller prio 50 · AI pool prio 40 FIFO'],
   priority: ['AI above the controller', 'AI pool prio 40 FIFO · controller prio 30'],
-  'native-sporadic': ['Native QNX per-thread budgets', 'SCHED_SPORADIC 6 ms / 10 ms per thread, sized for 2 threads'],
-  keel: ['KEEL per-workload contract', 'one 60% contract for the whole AI pool, enforced by keeld'],
+  'native-sporadic': ['Native QNX per-thread budgets', 'SCHED_SPORADIC, budget sized for the pool’s first 2 threads'],
+  keel: ['KEEL per-workload contract', 'one 60% contract for the whole pool, however many threads it has'],
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 function fit(cv) {
@@ -122,7 +122,7 @@ async function load() {
   $('target').innerHTML = `${host ? `<b>${esc(host.os)}</b> · ${esc(host.arch)} · ${host.cpus} CPU` : 'target —'}<br>seed ${P.a.summary.seed} / ${P.b.summary.seed} · ${T_END.toFixed(0)} s per run`;
   for (const [k, el] of [['a', $('A')], ['b', $('B')]]) {
     const r = P[k], [name, desc] = LABEL[r.summary.condition] ?? [r.summary.condition, ''];
-    el.innerHTML = `<div class="ph"><div><span class="k">${k.toUpperCase()}</span><span class="n">${esc(name)}</span><div class="d">${esc(desc)} · run ${esc(r.id)}</div></div><div class="chip" data-chip></div></div>
+    el.innerHTML = `<div class="ph"><div><span class="k">${k.toUpperCase()}</span><span class="n">${esc(name)}</span><div class="d" title="run ${esc(r.id)}">${esc(desc)}</div></div><div class="chip" data-chip></div></div>
       <div class="stage"><canvas data-stage></canvas></div>
       <div class="stats">
         <div class="st" data-s="rate"><div class="v">—</div><div class="k">controller commands / s<br>200 required</div></div>
@@ -163,18 +163,55 @@ function drawStage(cv, r, t) {
     ctx.strokeStyle = C.green; ctx.fillStyle = C.green; ctx.lineWidth = 1.5; line(ctx, x0, y, x0 + s * Lf, y);
     ctx.beginPath(); ctx.moveTo(x0 + s * (Lf + 6), y); ctx.lineTo(x0 + s * Lf, y - 3.5); ctx.lineTo(x0 + s * Lf, y + 3.5); ctx.fill();
   }
-  // AI pool, drawn as the threads that exist at this instant
-  const n = at(r.creates, t)?.n ?? 0, win = at(r.windows, t), ai = win?.groups.find((g) => g.role === 'ai');
-  txt(ctx, 'AI POOL', 32, 30, C.ink3, 'left', 10, 500);
-  for (let i = 0; i < 8; i++) {
-    ctx.strokeStyle = i < n ? C.amber : C.line2; ctx.fillStyle = C.amber; ctx.lineWidth = 1;
-    ctx.strokeRect(32.5 + i * 16, 40.5, 10, 10); if (i < n && ai?.policy === 'SPORADIC') ctx.fillRect(32.5 + i * 16, 40.5, 10, 10);
-  }
-  txt(ctx, `${n} thread${n === 1 ? '' : 's'}${ai?.budgetUs ? ` · ${(ai.budgetUs / 1000).toFixed(2)} ms budget each` : ''}`, 32, 70, C.ink2, 'left', 10.5);
+  drawPool(ctx, r, t, W);
   if (lost) {
-    ctx.fillStyle = C.amber; ctx.fillRect(W / 2 - 130, 22, 260, 32);
-    txt(ctx, `BALANCE LOST · t = ${r.summary.lostAtS.toFixed(2)} s`, W / 2, 43, C.bg, 'center', 11.5, 500);
+    const by = Math.max(200, floor - 1.15 * scale - 40);   // below the budget instrument, above the pole
+    ctx.fillStyle = C.amber; ctx.fillRect(W / 2 - 130, by, 260, 32);
+    txt(ctx, `BALANCE LOST · t = ${r.summary.lostAtS.toFixed(2)} s`, W / 2, by + 21, C.bg, 'center', 11.5, 500);
   }
+}
+
+// The workload's CPU budget, thread by thread. Under native per-thread scheduling every new
+// thread arrives with its own fixed budget, so the pool's ceiling grows with the pool. Under
+// KEEL one workload budget is re-divided, so the bars shrink and the total holds. Native budgets
+// come from the run's configuration (it is what the kernel was told); KEEL's from keeld's log.
+function poolBudget(r, t) {
+  const n = at(r.creates, t)?.n ?? 0, win = at(r.windows, t), ai = win?.groups.find((g) => g.role === 'ai');
+  const cpus = r.windows.find((w) => w.host)?.host?.cpus ?? 2, cond = r.summary.condition;
+  const contract = (ai?.contract?.share ?? 0.6) * cpus;
+  let per = null, kind;
+  if (cond === 'keel') { per = ai?.budgetUs ? ai.budgetUs / 10000 : null; kind = 're-divided by keeld'; }
+  else if (cond === 'native-sporadic') { per = (Number(r.config?.BUDGET_US) || 6000) / 10000; kind = 'fixed, inherited by each new thread'; }
+  else kind = 'no budget: SCHED_FIFO';
+  const ceiling = per == null ? Math.min(n, cpus) : Math.min(n * per, cpus);
+  return { n, per, kind, cpus, contract, ceiling, budgeted: per != null };
+}
+function drawPool(ctx, r, t, W) {
+  const b = poolBudget(r, t), x0 = 32, top = 30, colH = 88, colW = 22, gap = 8;
+  txt(ctx, 'AI POOL · CPU BUDGET PER THREAD', x0, top, C.ink3, 'left', 10, 500);
+  const y1 = top + 14 + colH;
+  for (let i = 0; i < 8; i++) {
+    const x = x0 + i * (colW + gap), live = i < b.n;
+    ctx.strokeStyle = live ? C.ink3 : C.line; ctx.lineWidth = 1; ctx.strokeRect(x + .5, top + 14.5, colW, colH);
+    if (!live) continue;
+    const f = b.budgeted ? Math.min(1, b.per) : 1, h = f * colH;
+    if (b.budgeted) { ctx.fillStyle = C.amber; ctx.fillRect(x + 1, y1 - h + 1, colW - 1, h - 1); }
+    else { ctx.save(); ctx.beginPath(); ctx.rect(x + 1, top + 15, colW - 1, colH - 1); ctx.clip(); ctx.strokeStyle = C.amber; for (let k = -colH; k < colW + colH; k += 5) line(ctx, x + k, y1, x + k + colH, top + 14); ctx.restore(); }
+  }
+  txt(ctx, b.budgeted ? `${(b.per * 10).toFixed(2)} ms / 10 ms per thread` : 'unbudgeted', x0, y1 + 20, b.budgeted ? C.ink : C.amber, 'left', 11);
+  txt(ctx, b.kind, x0, y1 + 36, C.ink3, 'left', 10.5);
+  // pool ceiling against the contract, in CPUs
+  const gx = x0 + 8 * (colW + gap) + 28, gw = Math.min(300, W - gx - 40), gy = top + 34, X = (c) => gx + c / b.cpus * gw;
+  txt(ctx, 'POOL CEILING', gx, top, C.ink3, 'left', 10, 500);
+  ctx.fillStyle = C.line; ctx.fillRect(gx, gy, gw, 8);
+  const over = b.ceiling > b.contract + 1e-6;
+  ctx.fillStyle = C.amber; ctx.globalAlpha = over ? 1 : 0.75; ctx.fillRect(gx, gy, X(b.ceiling) - gx, 8); ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1; line(ctx, Math.round(X(b.contract)) + .5, gy - 6, Math.round(X(b.contract)) + .5, gy + 14);
+  txt(ctx, `contract ${b.contract.toFixed(2)}`, X(b.contract), gy + 28, C.ink2, 'center', 9.5);
+  ctx.font = "300 34px 'IBM Plex Sans', sans-serif"; ctx.fillStyle = over ? C.amber : C.ink; ctx.textAlign = 'left'; ctx.fillText(b.ceiling.toFixed(2), gx, gy + 76);
+  const nw = ctx.measureText(b.ceiling.toFixed(2)).width;
+  txt(ctx, `CPU of ${b.cpus}`, gx + nw + 8, gy + 76, C.ink3, 'left', 10.5);
+  txt(ctx, over ? 'OVER CONTRACT' : b.budgeted ? 'WITHIN CONTRACT' : '', gx, gy + 96, over ? C.amber : C.green, 'left', 10, 500);
 }
 
 function drawLanes(cv, r, t) {
@@ -256,7 +293,8 @@ document.querySelectorAll('[data-s]').forEach((b) => { if (b.tagName === 'BUTTON
 $('scrub').parentElement.onpointerdown = (e) => { const r = e.currentTarget.getBoundingClientRect(); play.t = Math.max(0, Math.min(T_END, (e.clientX - r.left) / r.width * T_END)); };
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('play').click(); } if (e.key === 'r') { play.t = 0; play.on = true; $('play').textContent = 'PAUSE'; } });
 const q0 = new URLSearchParams(location.search); if (q0.has('t')) { play.t = Number(q0.get('t')); play.on = q0.get('play') === '1'; $('play').textContent = play.on ? 'PAUSE' : 'PLAY'; }
-load().then(() => requestAnimationFrame(frame));
+load().then(() => requestAnimationFrame(frame)).catch((e) => { document.querySelector("main").innerHTML = `<p class="cap" style="padding:48px 36px;color:#e5a03c">Replay failed: ${esc(e.message)}</p>`; });
+addEventListener("error", (e) => { document.title = "ERR " + e.message; });
 </script>
 </body>
 </html>

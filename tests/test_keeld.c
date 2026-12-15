@@ -293,6 +293,85 @@ TEST(test_render_json)
     CHECK(m < sizeof small && small[m] == 0, "truncated safely");
 }
 
+TEST(test_per_thread_budget)
+{
+    reset(4);
+    cmd("contract name=ai role=ai prio=40 low=5 limit=60% period=10ms");
+    group_t *g = find_group("ai");
+    /* 4 CPUs x 60% x 10 ms = 24 ms per period for the workload. */
+    CHECK(per_thread_budget_ns(g, 2) == 9500000ull, "2 threads: 12 ms each, capped at 9.5 ms");
+    CHECK(per_thread_budget_ns(g, 3) == 8000000ull, "3 threads: 8 ms");
+    CHECK(per_thread_budget_ns(g, 8) == 3000000ull, "8 threads: 3 ms");
+    CHECK(per_thread_budget_ns(g, 0) == 0, "no threads: 0");
+    K.ncpu = 1;
+    CHECK(per_thread_budget_ns(g, 100) == BUDGET_FLOOR_NS, "floor at 200 us");
+    cmd("contract name=ctl prio=50 reserve=1ms/5ms");
+    CHECK(per_thread_budget_ns(find_group("ctl"), 2) == 0, "a reserve has no per-thread budget");
+}
+
+TEST(test_parse_dur_invalid)
+{
+    CHECK(parse_dur("-5ms") == 0, "negative is invalid");
+    CHECK(parse_dur("nan") == 0, "NaN is invalid");
+    CHECK(cmd("contract name=a prio=30 reserve=-1ms/5ms") == EINVAL, "negative reserve rejected");
+}
+
+TEST(test_detach_keeps_clock_paired)
+{
+    reset(1);
+    cmd("contract name=ai role=ai prio=40 low=5 limit=60% period=10ms");
+    fk_thread(41, 1); fk_thread(42, 1); fk_thread(43, 1);
+    cmd("attach ai 41"); cmd("attach ai 42"); cmd("attach ai 43");
+    group_t *g = find_group("ai");
+    fk_cpu[41] = 100; fk_cpu[42] = 200; fk_cpu[43] = 300;
+    measure(250000000ull);
+    CHECK(cmd("detach ai 41") == EOK, "detach");
+    CHECK(g->npids == 2 && g->pids[0] == 43 && g->cpu_prev[0] == 300, "moved pid keeps its own clock, got pid %d prev %llu",
+          (int)g->pids[0], (unsigned long long)g->cpu_prev[0]);
+    fk_cpu[43] += 50000000ull; fk_cpu[42] += 0;
+    measure(250000000ull);
+    CHECK(fabs(g->share - 0.2) < 1e-6, "share after detach is pid 43's 50 ms / 250 ms, got %f", g->share);
+}
+
+TEST(test_detach_drop_release)
+{
+    group_t *g = setup_pool(1, "60%", 950, 2);
+    fk_thread(951, 1);
+    cmd("attach ai 951");
+    refresh_threads(g); enforce_group(g);
+    CHECK(fk[0].policy == SCHED_SPORADIC && fk[2].policy == SCHED_SPORADIC, "both pids budgeted");
+    CHECK(cmd("detach ai 951") == EOK, "detach");
+    CHECK(fk[2].policy == SCHED_FIFO && fk[0].policy == SCHED_SPORADIC, "detach releases only that pid");
+    CHECK(cmd("drop ai") == EOK, "drop");
+    CHECK(fk[0].policy == SCHED_FIFO && fk[1].policy == SCHED_FIFO, "drop releases the rest");
+
+    /* limit -> reserve releases; limit -> new limit re-budgets without a gap */
+    g = setup_pool(1, "60%", 960, 2);
+    refresh_threads(g); enforce_group(g);
+    CHECK(cmd("contract name=ai role=ai prio=40 low=5 limit=40% period=10ms") == EOK, "new limit");
+    CHECK(fk[0].policy == SCHED_SPORADIC, "still SPORADIC until re-budgeted");
+    g = find_group("ai"); enforce_group(g);
+    CHECK(fk[0].budget_ns == 2000000ull, "re-budgeted to 40%% / 2, got %llu", (unsigned long long)fk[0].budget_ns);
+    CHECK(cmd("contract name=ai role=ai prio=40 reserve=1ms/10ms") == EOK, "limit -> reserve");
+    CHECK(fk[0].policy == SCHED_FIFO, "released when no longer a limit");
+}
+
+TEST(test_feed_lines)
+{
+    reset(1);
+    char line[KEEL_LINE_MAX + 1]; size_t ll = 0;
+    const char *a = "contract name=a role=ai prio=40 low=5 lim", *b = "it=10%\r\ncontract name=b prio=30 reserve=1ms/10ms";
+    CHECK(feed_lines(line, &ll, a, strlen(a)) == EOK && !find_group("a"), "partial line waits");
+    CHECK(feed_lines(line, &ll, b, strlen(b)) == EOK && find_group("a"), "line split across chunks, CRLF");
+    CHECK(!find_group("b"), "unterminated last line waits");
+    CHECK(feed_lines(line, &ll, "\n", 1) == EOK && find_group("b"), "flushed at end of write");
+    char big[700]; memset(big, 'x', sizeof big);
+    ll = 0;
+    CHECK(feed_lines(line, &ll, big, sizeof big) == E2BIG, "overlong line is an error, not truncated");
+    ll = 0;
+    CHECK(feed_lines(line, &ll, "mode keel\nbogus\nmode observe\n", 30) == EINVAL && K.enforce == 1, "stops at first bad line");
+}
+
 int main(void)
 {
     struct { const char *name; void (*fn)(void); } tests[] = {
@@ -306,6 +385,11 @@ int main(void)
         { "observe and release", test_observe_and_release },
         { "measure and attribution", test_measure_status },
         { "telemetry JSON", test_render_json },
+        { "per-thread budget", test_per_thread_budget },
+        { "parse_dur invalid", test_parse_dur_invalid },
+        { "detach keeps clock paired", test_detach_keeps_clock_paired },
+        { "detach/drop/replace release", test_detach_drop_release },
+        { "write line splitting", test_feed_lines },
     };
     for (size_t i = 0; i < sizeof tests / sizeof tests[0]; i++) {
         int before = fails;

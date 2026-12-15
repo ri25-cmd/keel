@@ -25,7 +25,8 @@
  *   echo "mode keel" > /dev/keel        (or "mode observe")
  *   cat /dev/keel
  *
- * Usage: keeld [-t host:port] [-u 0.90] [-l window-log.jsonl] [-v]
+ * Usage: keeld [-t host:port] [-u 0.90] [-l window-log.jsonl] [-g gid] [-v]
+ *   /dev/keel is 0600 root (it changes other processes' scheduling); -g gid makes it 0660.
  */
 #include <dirent.h>
 #include <devctl.h>
@@ -160,12 +161,15 @@ static int admission_ok(const group_t *cand, char *why, size_t n)
 static uint64_t parse_dur(const char *s)
 {
     char *e; double v = strtod(s, &e);
-    if (e == s) return 0;
+    if (e == s || !(v > 0) || v > 1e6) return 0;    /* negative, NaN or absurd: invalid */
     if (!strncmp(e, "us", 2)) return (uint64_t)(v * 1e3);
     if (!strncmp(e, "ms", 2)) return (uint64_t)(v * 1e6);
     if (!strncmp(e, "s", 1)) return (uint64_t)(v * 1e9);
     return (uint64_t)(v * 1e6);   /* bare number = ms */
 }
+
+static void release_threads(group_t *g, pid_t pid);
+static void release_group(group_t *g);
 
 /* Returns 0, or an errno for the write() that carried the command. */
 static int cmd_contract(char *args)
@@ -213,7 +217,15 @@ static int cmd_contract(char *args)
     group_t *slot = old;
     for (int i = 0; !slot && i < MAXG; i++) if (!K.g[i].used) slot = &K.g[i];
     if (!slot) { snprintf(K.last_error, sizeof K.last_error, "too many groups"); return ENOSPC; }
-    if (old) { memcpy(c.th, old->th, sizeof c.th); c.nth = old->nth; for (int i = 0; i < c.nth; i++) c.th[i].budget_ns = 0; }
+    if (old) {
+        /* A new limit re-budgets every thread on the next pass (budget_ns = 0
+         * forces it) without an unbudgeted gap. Under any other kind the
+         * threads keeld budgeted are released now. */
+        if (c.kind != K_LIMIT) release_group(old);
+        memcpy(c.th, old->th, sizeof c.th); c.nth = old->nth;
+        for (int i = 0; i < c.nth; i++) c.th[i].budget_ns = 0;
+        memcpy(c.cpu_prev, old->cpu_prev, sizeof c.cpu_prev);
+    }
     *slot = c;
     K.last_reject[0] = 0;
     logv("keeld: admitted %s\n", c.name);
@@ -227,7 +239,12 @@ static int cmd_attach(char *args, int detach)
     group_t *g = find_group(name);
     if (!g) { snprintf(K.last_error, sizeof K.last_error, "no contract named '%s'", name); return ENOENT; }
     if (detach) {
-        for (int i = 0; i < g->npids; i++) if (g->pids[i] == pid) { g->pids[i] = g->pids[--g->npids]; return EOK; }
+        for (int i = 0; i < g->npids; i++) if (g->pids[i] == pid) {
+            release_threads(g, pid);
+            g->npids--;
+            g->pids[i] = g->pids[g->npids]; g->cpu_prev[i] = g->cpu_prev[g->npids];   /* keep pid and its clock paired */
+            return EOK;
+        }
         return ESRCH;
     }
     if (kill(pid, 0) == -1 && errno == ESRCH) { snprintf(K.last_error, sizeof K.last_error, "pid %d does not exist", pid); return ESRCH; }
@@ -248,7 +265,7 @@ static int handle_command(char *line)
     if (!strncmp(line, "mode observe", 12)) { K.enforce = 0; return EOK; }
     if (!strncmp(line, "drop ", 5)) {
         char name[32]; if (sscanf(line + 5, "%31s", name) != 1) return EINVAL;
-        group_t *g = find_group(name); if (!g) return ENOENT; g->used = 0; return EOK;
+        group_t *g = find_group(name); if (!g) return ENOENT; release_group(g); g->used = 0; return EOK;
     }
     snprintf(K.last_error, sizeof K.last_error, "unknown command");
     return EINVAL;
@@ -284,14 +301,27 @@ static void refresh_threads(group_t *g)
 /* Divide the group's budget across its current threads. A thread whose
  * budget is already right, and still SPORADIC, is left alone: re-setting it
  * would restart its replenishment (experiment R7 measures whether it does). */
+/* The budget each of nth threads gets under limit group g: the workload's
+ * total (limit x CPUs x period) split evenly, capped at 95% of the period
+ * (init_budget must stay below repl_period) and floored at 200 us. The floor
+ * means that past (total / 200 us) threads the sum exceeds the contract;
+ * telemetry shows it. tools/keel-admit.c calls this same function. */
+#define BUDGET_FLOOR_NS 200000ull
+static uint64_t per_thread_budget_ns(const group_t *g, int nth)
+{
+    if (g->kind != K_LIMIT || nth <= 0) return 0;
+    uint64_t total = (uint64_t)(g->limit * K.ncpu * (double)g->period_ns);
+    uint64_t per = total / (uint64_t)nth;
+    uint64_t cap = g->period_ns - g->period_ns / 20;
+    if (per > cap) per = cap;
+    if (per < BUDGET_FLOOR_NS) per = BUDGET_FLOOR_NS;
+    return per;
+}
+
 static void enforce_group(group_t *g)
 {
     if (g->kind != K_LIMIT || g->nth == 0) return;
-    uint64_t total = (uint64_t)(g->limit * K.ncpu * (double)g->period_ns);
-    uint64_t per = total / (uint64_t)g->nth;
-    uint64_t cap = g->period_ns - g->period_ns / 20;      /* init_budget < repl_period */
-    if (per > cap) per = cap;
-    if (per < 200000ull) per = 200000ull;                 /* floor: see README limitations */
+    uint64_t per = per_thread_budget_ns(g, g->nth);
     for (int i = 0; i < g->nth; i++) {
         kthread_t *t = &g->th[i];
         int drifted = t->budget_ns && t->policy != SCHED_SPORADIC;
@@ -315,17 +345,19 @@ static void enforce_group(group_t *g)
     }
 }
 
-/* Undo enforcement when switching to observe mode. */
-static void release_group(group_t *g)
+/* Undo enforcement (mode observe, detach, drop, contract change): threads
+ * keeld budgeted go back to FIFO at the contract priority. pid 0 = all. */
+static void release_threads(group_t *g, pid_t pid)
 {
     for (int i = 0; i < g->nth; i++) {
         kthread_t *t = &g->th[i];
-        if (!t->budget_ns) continue;
+        if (!t->budget_ns || (pid && t->pid != pid)) continue;
         struct sched_param sp; memset(&sp, 0, sizeof sp); sp.sched_priority = g->prio;
         SchedSet(t->pid, t->tid, SCHED_FIFO, &sp);
         t->budget_ns = 0;
     }
 }
+static void release_group(group_t *g) { release_threads(g, 0); }
 
 /* ------------------------------------------------------------ measurement */
 static void measure(uint64_t dt_ns)
@@ -441,9 +473,11 @@ static void *enforcer(void *arg)
     pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
     uint64_t next = mono_ns(), last_win = next;
     int was_enforcing = 0;
-    static char json[16384];
+    static char json[32768];   /* 8 groups x 32 tids fits */
     for (;;) {
         next += ENFORCE_NS;
+        uint64_t t_now = mono_ns();
+        if (next < t_now) next = t_now;          /* after a stall, resume the grid; no burst of passes */
         struct timespec ts; ns_ts(next, &ts);
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL);
         pthread_mutex_lock(&K.mx);
@@ -468,6 +502,26 @@ static void *enforcer(void *arg)
 }
 
 /* ------------------------------------------------------------ /dev/keel */
+/* Split written bytes into lines and run each complete line. *ll carries a
+ * partial line between calls. Returns EOK or the first command's error. */
+#define KEEL_LINE_MAX 511
+static int feed_lines(char *line, size_t *ll, const char *data, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        char ch = data[i];
+        if (ch == '\n' || ch == '\r') {
+            if (*ll) { line[*ll] = 0; *ll = 0; int rc = handle_command(line); if (rc != EOK) return rc; }
+            continue;
+        }
+        if (*ll >= KEEL_LINE_MAX) {
+            snprintf(K.last_error, sizeof K.last_error, "line longer than %d bytes", KEEL_LINE_MAX);
+            *ll = 0; return E2BIG;
+        }
+        line[(*ll)++] = ch;
+    }
+    return EOK;
+}
+
 /* tests/test_keeld.c compiles this file on Linux with -DKEEL_UNIT_TEST and
  * stand-in headers: the resource-manager glue and main() are left out there. */
 #ifndef KEEL_UNIT_TEST
@@ -514,14 +568,22 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     if (st != EOK) return st;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
     size_t nb = _IO_WRITE_GET_NBYTES(msg);
-    char buf[512];
-    size_t take = nb < sizeof buf - 1 ? nb : sizeof buf - 1;
-    if (resmgr_msgget(ctp, buf, take, sizeof msg->i) == -1) return errno;
-    buf[take] = 0;
-    pthread_mutex_lock(&K.mx);
+    /* The whole write is read in chunks, so `cat contracts.conf > /dev/keel`
+     * applies every line. A line longer than KEEL_LINE_MAX fails the write
+     * with E2BIG instead of being cut. Lines before a failing one stay
+     * applied; cat /dev/keel shows the error. */
+    char chunk[512], line[KEEL_LINE_MAX + 1];
+    size_t ll = 0, got = 0;
     int rc = EOK;
-    for (char *save = NULL, *line = strtok_r(buf, "\n", &save); line && rc == EOK; line = strtok_r(NULL, "\n", &save))
-        rc = handle_command(line);
+    pthread_mutex_lock(&K.mx);
+    while (got < nb && rc == EOK) {
+        size_t want = nb - got < sizeof chunk ? nb - got : sizeof chunk;
+        int r = resmgr_msgget(ctp, chunk, want, sizeof msg->i + got);
+        if (r <= 0) { rc = r == -1 ? errno : EIO; break; }
+        got += (size_t)r;
+        rc = feed_lines(line, &ll, chunk, (size_t)r);
+    }
+    if (rc == EOK) rc = feed_lines(line, &ll, "\n", 1);   /* a last line without a newline */
     pthread_mutex_unlock(&K.mx);
     if (rc != EOK) return rc;     /* the shell's echo reports it; cat /dev/keel explains it */
     _IO_SET_WRITE_NBYTES(ctp, nb);
@@ -531,13 +593,14 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
 int main(int argc, char **argv)
 {
     const char *tel = "10.0.2.2:7402";
-    int opt;
-    while ((opt = getopt(argc, argv, "t:u:l:v")) != -1) {
+    int opt, gid = -1;
+    while ((opt = getopt(argc, argv, "t:u:l:g:v")) != -1) {
         if (opt == 't') tel = optarg;
+        else if (opt == 'g') gid = atoi(optarg);
         else if (opt == 'u') K.ubound = atof(optarg);
         else if (opt == 'v') K.verbose = 1;
         else if (opt == 'l') { K.log = fopen(optarg, "w"); if (!K.log) { perror(optarg); return 1; } }
-        else { fprintf(stderr, "usage: keeld [-t host:port] [-u bound] [-v]\n"); return 2; }
+        else { fprintf(stderr, "usage: keeld [-t host:port] [-u bound] [-l log.jsonl] [-g gid] [-v]\n"); return 2; }
     }
     K.ncpu = _syspage_ptr->num_cpu;
     struct utsname u; uname(&u);
@@ -556,7 +619,10 @@ int main(int argc, char **argv)
     static resmgr_connect_funcs_t cf; static resmgr_io_funcs_t iof; static iofunc_attr_t attr;
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &cf, _RESMGR_IO_NFUNCS, &iof);
     iof.read = io_read; iof.write = io_write;
-    iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);
+    /* Writing /dev/keel changes other processes' scheduling, so it is root-only
+     * (0600). -g <gid> lets one group read and write it too (0660). */
+    iofunc_attr_init(&attr, S_IFCHR | (gid >= 0 ? 0660 : 0600), NULL, NULL);
+    attr.uid = 0; if (gid >= 0) attr.gid = (gid_t)gid;
     resmgr_attr_t ra; memset(&ra, 0, sizeof ra); ra.nparts_max = 1; ra.msg_max_size = 2048;
     if (resmgr_attach(dpp, &ra, "/dev/keel", _FTYPE_ANY, 0, &cf, &iof, &attr) == -1) { perror("resmgr_attach /dev/keel"); return 1; }
 

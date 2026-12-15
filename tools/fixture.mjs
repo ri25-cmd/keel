@@ -46,13 +46,18 @@ function run(cond, starve) {
   for (let n = 1; n <= 8; n++) pool.push(`create,${ns(n <= 2 ? 3 : 3 + (n - 2) * 3)},${n},policy=${cond === 'native-sporadic' ? 'SPORADIC' : 'FIFO'},prio=40`);
   for (let sec = 4; sec <= secs; sec++) { const n = threadsAt(sec); pool.push(`work,${ns(sec)},${n},${Math.round((keel ? 0.6 * 4 : Math.min(n * 0.6, 3.6)) * 1e6)}`); }
   for (let w = 0.25; w <= secs; w += 0.25) {
-    const n = threadsAt(w), ai = n === 0 ? 0 : keel ? Math.min(0.6, n * 0.6 / 4) : Math.min(0.92, n * 0.6 / 4);
-    win.push(JSON.stringify({ src: 'keeld', fixture: true, mono: ns(w), mode: keel ? 'keel' : 'observe', windowMs: 250, host: { os: 'FIXTURE', arch: 'x86_64', cpus: 4 }, selfCpu: 0.004,
+    const n = threadsAt(w), ai = n === 0 ? 0 : keel ? Math.min(0.6, n * 0.3) : Math.min(0.97, n * 0.3);
+    win.push(JSON.stringify({ src: 'keeld', fixture: true, mono: ns(w), mode: keel ? 'keel' : 'observe', windowMs: 250, host: { os: 'FIXTURE', arch: 'x86_64', cpus: 2 }, selfCpu: 0.004,
       groups: [{ name: 'control', role: 'control', cpu: 0.05, threads: 1, policy: 'FIFO' }, { name: 'monitor', role: 'safety', cpu: keel || ai < 0.8 ? 0.1 : 0.02, threads: 1, policy: 'FIFO' },
-        { name: 'perception', role: 'ai', cpu: ai, threads: n, policy: keel || cond === 'native-sporadic' ? 'SPORADIC' : 'FIFO', tids: [{ budgetUs: keel && n ? Math.round(24000 / n) : 6000 }], contract: { share: 0.6 } }],
+        { name: 'perception', role: 'ai', cpu: ai, threads: n, policy: keel || cond === 'native-sporadic' ? 'SPORADIC' : 'FIFO', tids: keel && n ? [{ budgetUs: Math.min(9500, Math.round(12000 / n)) }] : [], contract: { share: 0.6 } }],
       contracts: [{ name: 'perception', status: !keel && ai > 0.6 ? 'violated' : 'ok', reason: 'FIXTURE' }] }));
   }
   for (let sec = 1; sec <= secs; sec++) { const miss = !keel && threadsAt(sec) >= 6 ? 60 : 0; mon.push(`${sec},${50 - miss / 2},${miss / 2},${miss.toFixed(1)},0,0`); }
+  fs.writeFileSync(`${base}.config.txt`, `FIXTURE=1
+NCPU=2
+BUDGET_US=6000
+PERIOD_US=10000
+`);
   fs.writeFileSync(`${base}.pool.txt`, pool.join('\n') + '\n');
   fs.writeFileSync(`${base}.keeld.jsonl`, win.join('\n') + '\n');
   fs.writeFileSync(`${base}.monitor.csv`, mon.join('\n') + '\n');

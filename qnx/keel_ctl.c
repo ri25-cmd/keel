@@ -105,6 +105,9 @@ int main(int argc, char **argv)
     int rc = pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
     if (rc != 0) fprintf(stderr, "keel_ctl: SCHED_FIFO %d not set (%s); continuing\n", prio, strerror(rc));
 
+#ifndef __QNXNTO__
+    /* UDP only for host-side development; on QNX the plant is reached by
+     * MsgSend and the network stack is neither needed nor touched. */
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) { perror("socket"); return 1; }
     struct sockaddr_in me = { 0 }, dst = { 0 };
@@ -116,6 +119,9 @@ int main(int argc, char **argv)
     dst.sin_family = AF_INET;
     dst.sin_port = htons((uint16_t)plant_port);
     if (inet_pton(AF_INET, plant, &dst.sin_addr) != 1) { fprintf(stderr, "bad --plant\n"); return 2; }
+#else
+    (void)plant_port; (void)port;
+#endif
 
 #ifdef __QNXNTO__
     int coid = -1;
@@ -124,7 +130,6 @@ int main(int argc, char **argv)
         if (coid == -1) usleep(50000);
     }
     if (coid == -1) { perror("name_open " KEEL_PLANT_NAME); return 1; }
-    (void)dst;
 #endif
     clockid_t self_cpu;
     pthread_getcpuclockid(pthread_self(), &self_cpu);

@@ -13,7 +13,7 @@
  * fixed initial state. At the end the plant writes a CSV trace and a JSON
  * summary, which are the authoritative results.
  *
- *   keel_plant [-d seconds] [-s seed] [-c condition] [-o dir] [-t host:port]
+ *   keel_plant [-d seconds] [-s seed] [-c condition] [-o dir] [-n run-name] [-t host:port]
  */
 #include <errno.h>
 #include <inttypes.h>
@@ -98,7 +98,7 @@ static void set_prio(int prio)
 }
 
 static double duration = 40; static uint32_t seed = 7;
-static char condition[32] = "unlabelled", outdir[200] = "/tmp/keel/results";
+static char condition[32] = "unlabelled", outdir[200] = "/tmp/keel/results", runname[120];
 static FILE *trace;
 
 /* The physics thread: wake every 1 ms, integrate in 0.5 ms steps up to now. */
@@ -226,29 +226,33 @@ int main(int argc, char **argv)
 {
     const char *tel = NULL;
     int opt;
-    while ((opt = getopt(argc, argv, "d:s:c:o:t:")) != -1) {
+    while ((opt = getopt(argc, argv, "d:s:c:o:n:t:")) != -1) {
         if (opt == 'd') duration = atof(optarg);
         else if (opt == 's') seed = (uint32_t)strtoul(optarg, NULL, 0);
         else if (opt == 'c') snprintf(condition, sizeof condition, "%s", optarg);
         else if (opt == 'o') snprintf(outdir, sizeof outdir, "%s", optarg);
+        else if (opt == 'n') snprintf(runname, sizeof runname, "%s", optarg);   /* file base name, shared with the run's other logs */
         else if (opt == 't') tel = optarg;
-        else { fprintf(stderr, "usage: keel_plant [-d s] [-s seed] [-c condition] [-o dir] [-t host:port]\n"); return 2; }
+        else { fprintf(stderr, "usage: keel_plant [-d s] [-s seed] [-c condition] [-o dir] [-n run-name] [-t host:port]\n"); return 2; }
     }
     P.dist_rng.a = seed; P.noise_rng.a = seed ^ 0x9E3779B9u;
+    if (duration <= 0 || duration > 3600) { fprintf(stderr, "keel_plant: -d must be in (0, 3600]\n"); return 2; }
     P.s[2] = 0.03;                                          /* same initial tilt every run */
 
     if (tel) {
         char host[64]; int port = 7403; snprintf(host, sizeof host, "%s", tel);
         char *c = strchr(host, ':'); if (c) { *c = 0; port = atoi(c + 1); }
-        tel_fd = socket(AF_INET, SOCK_DGRAM, 0);
+        tel_fd = socket(AF_INET, SOCK_DGRAM, 0);   /* -1 if no network stack: telemetry is optional */
         tel_to.sin_family = AF_INET; tel_to.sin_port = htons((uint16_t)port);
         if (inet_pton(AF_INET, host, &tel_to.sin_addr) != 1) { fprintf(stderr, "bad -t\n"); return 2; }
     }
     char stamp[32]; time_t now = time(NULL); strftime(stamp, sizeof stamp, "%Y%m%dT%H%M%S", gmtime(&now));
     char path[300];
     mkdir(outdir, 0755);
-    snprintf(path, sizeof path, "%s/%s-%s-s%u.csv", outdir, condition, stamp, seed);
+    if (!runname[0]) snprintf(runname, sizeof runname, "%s-%s-s%u", condition, stamp, seed);
+    snprintf(path, sizeof path, "%s/%s.csv", outdir, runname);
     trace = fopen(path, "w");
+    if (!trace) { perror(path); return 1; }   /* the trace is the result: no silent runs */
     if (trace) fprintf(trace, "t,x,theta,force,disturbance,cmd_gap_ms,acts,ctl_misses,lost\n");
 
     name_attach_t *att = name_attach(NULL, KEEL_PLANT_NAME, 0);
@@ -266,7 +270,7 @@ int main(int argc, char **argv)
 
     pthread_mutex_lock(&P.mx);
     if (trace) fclose(trace);
-    snprintf(path, sizeof path, "%s/%s-%s-s%u.json", outdir, condition, stamp, seed);
+    snprintf(path, sizeof path, "%s/%s.json", outdir, runname);
     FILE *f = fopen(path, "w");
     char summary[600], lost_at[24];
     snprintf(lost_at, sizeof lost_at, P.lost ? "%.3f" : "null", P.lost_at);
