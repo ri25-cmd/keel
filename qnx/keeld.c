@@ -396,8 +396,8 @@ static size_t render_json(char *b, size_t n)
 {
     size_t o = 0;
 #define P(...) do { int _w = snprintf(b + o, o < n ? n - o : 0, __VA_ARGS__); if (_w > 0) o += (size_t)_w; } while (0)
-    P("{\"src\":\"keeld\",\"mode\":\"%s\",\"windowMs\":%llu,%s,\"selfCpu\":%.5f,\"groups\":[", K.enforce ? "keel" : "observe",
-      (unsigned long long)(WINDOW_NS / 1000000ull), K.host_json, K.self_share);
+    P("{\"src\":\"keeld\",\"mono\":%llu,\"mode\":\"%s\",\"windowMs\":%llu,%s,\"selfCpu\":%.5f,\"groups\":[",
+      (unsigned long long)mono_ns(), K.enforce ? "keel" : "observe", (unsigned long long)(WINDOW_NS / 1000000ull), K.host_json, K.self_share);
     int first = 1;
     for (int i = 0; i < MAXG; i++) {
         group_t *g = &K.g[i]; if (!g->used) continue;

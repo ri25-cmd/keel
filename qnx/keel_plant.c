@@ -77,7 +77,7 @@ static void rk4(double s[4], double F, double h)
 static struct {
     pthread_mutex_t mx;
     double s[4], force, dist, t;
-    uint64_t wall0, last_cmd_wall, last_sense_wall;
+    uint64_t wall0, t0, last_cmd_wall, last_sense_wall;
     int lost; double lost_at;
     rng_t dist_rng, noise_rng;
     uint64_t cmd_ring[MAXCMD]; unsigned cmd_head, cmd_count;
@@ -254,7 +254,7 @@ int main(int argc, char **argv)
     name_attach_t *att = name_attach(NULL, KEEL_PLANT_NAME, 0);
     if (!att) { perror("name_attach " KEEL_PLANT_NAME); return 1; }
 
-    P.wall0 = mono_ns();
+    P.wall0 = P.t0 = mono_ns();   /* t0: CLOCK_MONOTONIC at plant t = 0, aligns keeld and pool logs */
     pthread_t th_phys, th_srv, th_tel;
     pthread_create(&th_srv, NULL, server, att);
     pthread_create(&th_tel, NULL, telemetry, NULL);
@@ -273,9 +273,9 @@ int main(int argc, char **argv)
     snprintf(summary, sizeof summary,
              "{\"condition\":\"%s\",\"seed\":%u,\"seconds\":%.1f,\"balanceLost\":%s,\"lostAtS\":%s,"
              "\"maxAbsThetaDeg\":%.2f,\"maxCmdGapMs\":%.1f,\"acts\":%" PRIu64 ",\"ctlMisses\":%" PRIu32
-             ",\"worldStalls\":%" PRIu64 "}",
+             ",\"worldStalls\":%" PRIu64 ",\"t0Ns\":%" PRIu64 "}",
              condition, seed, P.t, P.lost ? "true" : "false", lost_at, P.max_abs_th * 180 / M_PI,
-             P.max_gap_ns / 1e6, P.acts, P.last.misses, P.host_stalls);
+             P.max_gap_ns / 1e6, P.acts, P.last.misses, P.host_stalls, P.t0);
     pthread_mutex_unlock(&P.mx);
     if (f) { fprintf(f, "%s\n", summary); fclose(f); }
     printf("%s\n", summary);

@@ -203,7 +203,7 @@ function body(req) {
 }
 
 // ---- recorded runs from the target (results/raw, fetched by tools/target.sh fetch)
-const RAW = path.join(RESULTS, 'raw');
+const RAW = args.raw ? path.resolve(args.raw) : path.join(RESULTS, 'raw');   // --raw: replay another folder of target runs
 function loadRuns() {
   if (!fs.existsSync(RAW)) return [];
   const runs = [];
@@ -227,6 +227,34 @@ function loadRuns() {
     runs.push(run);
   }
   return runs.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// ---- one recorded run, aligned on the target's CLOCK_MONOTONIC (plant t0Ns), for side-by-side replay
+function readLines(f) { return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : []; }
+function loadRun(id) {
+  const base = path.join(RAW, id);
+  if (!fs.existsSync(`${base}.json`)) return null;
+  const summary = JSON.parse(fs.readFileSync(`${base}.json`, 'utf8'));
+  const t0 = summary.t0Ns ? BigInt(summary.t0Ns) : null;
+  const rel = (ns) => (t0 == null ? null : Number(BigInt(ns) - t0) / 1e9);
+  // plant trace: t,x,theta,force,disturbance,cmd_gap_ms,acts,ctl_misses,lost (100 Hz) -> 50 Hz
+  const trace = readLines(`${base}.csv`).slice(1).map((l) => l.split(',').map(Number)).filter((_, i) => i % 2 === 0)
+    .map((r) => [r[0], r[1], r[2], r[3], r[5], r[8], r[6]]);   // t,x,theta,F,gap,lost,acts
+  const windows = readLines(`${base}.keeld.jsonl`).map((l) => { try { return JSON.parse(l); } catch { return null; } })
+    .filter((w) => w && w.src === 'keeld' && w.groups && w.mono != null)
+    .map((w) => ({ t: rel(w.mono), mode: w.mode, host: w.host, selfCpu: w.selfCpu,
+      groups: w.groups.map((g) => ({ name: g.name, role: g.role, cpu: g.cpu, threads: g.threads, policy: g.policy,
+        budgetUs: g.tids?.[0]?.budgetUs ?? null, contract: g.contract ?? null })),
+      contracts: (w.contracts ?? []).map((c) => ({ name: c.name, status: c.status, reason: c.reason })) }));
+  const creates = [], work = [];
+  for (const l of readLines(`${base}.pool.txt`)) {
+    const f = l.split(',');
+    if (f[0] === 'create') creates.push({ t: rel(f[1]), n: Number(f[2]), policy: f[3]?.split('=')[1], prio: Number(f[4]?.split('=')[1]) });
+    if (f[0] === 'work') work.push({ t: rel(f[1]), threads: Number(f[2]), units: Number(f[3]) });
+  }
+  // keelprobe ctl: t_s counts seconds from the monitor's own start, ~0.1 s after the plant's t = 0
+  const monitor = readLines(`${base}.monitor.csv`).slice(1).map((l) => l.split(',').map(Number)).map((r) => ({ t: r[0], missPct: r[3], worstLateUs: r[4] }));
+  return { id, summary, aligned: t0 != null, trace, windows, creates, work, monitor };
 }
 
 function mean(a) { return a.length ? a.reduce((p, v) => p + v, 0) / a.length : null; }
@@ -269,6 +297,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/record/stop') return json(res, saveRecording() ?? { ok: false });
   if (url.pathname === '/api/events') return json(res, events.slice(-50));
   if (url.pathname === '/api/results') return json(res, loadRuns());
+  if (url.pathname === '/api/run') {
+    const r = loadRun(String(url.searchParams.get('id') ?? '').replace(/[^A-Za-z0-9_.-]/g, ''));
+    if (!r) { res.writeHead(404); return res.end('no such run'); }
+    return json(res, r);
+  }
   if (url.pathname === '/api/trace') {
     // Downsampled pole angle of one recorded run, straight from the plant's CSV on the target.
     const id = String(url.searchParams.get('run') ?? '').replace(/[^A-Za-z0-9_.-]/g, '');
