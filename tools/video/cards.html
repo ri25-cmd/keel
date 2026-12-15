@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KEEL cards</title>
+<style>
+  :root { --bg:#121212; --ink:#e8e4dc; --dim:#8a857c; --amber:#e8a03c; --green:#7fb69a; --line:#2a2826; }
+  * { margin:0; box-sizing:border-box; }
+  body { width:1920px; height:1080px; background:var(--bg); color:var(--ink); font:400 30px/1.45 "IBM Plex Sans","Segoe UI",sans-serif; overflow:hidden; }
+  .card { display:none; position:absolute; inset:0; padding:120px 160px; flex-direction:column; justify-content:center; }
+  .card.on { display:flex; }
+  .k { font:500 20px/1 "IBM Plex Mono",Consolas,monospace; letter-spacing:.22em; color:var(--dim); text-transform:uppercase; margin-bottom:36px; }
+  h1 { font-weight:500; font-size:64px; line-height:1.15; letter-spacing:-.01em; max-width:1500px; }
+  h1 em, p em { font-style:normal; color:var(--amber); }
+  .g { color:var(--green); }
+  p { color:#c9c4ba; max-width:1450px; margin-top:28px; }
+  pre { font:400 22px/1.5 "IBM Plex Mono",Consolas,monospace; color:#d8d3ca; background:#0c0c0c; border:1px solid var(--line); padding:28px 34px; margin-top:30px; white-space:pre; }
+  td em { font-style:normal; color:var(--amber); }
+  pre b { color:var(--amber); font-weight:500; } pre i { color:var(--green); font-style:normal; }
+  table { border-collapse:collapse; margin-top:34px; font:400 26px/1.3 "IBM Plex Mono",Consolas,monospace; }
+  td, th { padding:16px 34px 16px 0; text-align:left; border-bottom:1px solid var(--line); }
+  th { font-size:18px; color:var(--dim); letter-spacing:.12em; text-transform:uppercase; font-weight:500; }
+  .foot { position:absolute; left:160px; bottom:70px; font:400 19px/1 "IBM Plex Mono",Consolas,monospace; color:var(--dim); letter-spacing:.06em; }
+  .logo { font:600 26px/1 "IBM Plex Mono",Consolas,monospace; letter-spacing:.5em; }
+</style></head><body>
+
+<section class="card" id="c1">
+  <div class="k">QNX 8.0 · Physical AI</div>
+  <h1>One chip runs a balance controller, a safety monitor and an AI model.<br>The AI's thread pool grows from <em>2 to 8 threads</em>.</h1>
+  <p>QNX 8.0 has no adaptive partitioning. Its sporadic scheduler budgets <b>threads</b>, and every new thread arrives with a full budget of its own.</p>
+  <div class="foot"><span class="logo">KEEL</span> &nbsp;·&nbsp; intelligence without interference</div>
+</section>
+
+<section class="card" id="c2">
+  <div class="k">Measured on QNX 8.0.0 · x86_64 · 2 CPUs · feasibility probe R5</div>
+  <h1>A native budget sized correctly for 2 threads <em>stops bounding the workload at the 4th</em>.</h1>
+  <table>
+    <tr><th>AI pool threads</th><th>victim task's CPU share</th></tr>
+    <tr><td>2 – 3</td><td>35 – 50 %</td></tr>
+    <tr><td>4 – 8</td><td><em>0.0 %</em></td></tr>
+  </table>
+  <p>The starved filesystem also blocked a priority-63 writer for 87 s. Raw log: results/raw/probe-20261215T155126.txt</p>
+</section>
+
+<section class="card" id="c3">
+  <div class="k">Next: the same binaries, seed and neural-network workload, replayed from the target's own logs</div>
+  <h1>Left: native QNX per-thread budgets.<br>Right: <span class="g">one KEEL contract</span> of 60% for the whole pool.</h1>
+  <p>keeld re-divides the workload's budget every time a thread appears. The application is not modified, recompiled or relinked.</p>
+</section>
+
+<section class="card" id="c4">
+  <div class="k">Results · QNX 8.0 · 2 CPUs · results/SUMMARY.md</div>
+  <table>
+    <tr><th></th><th>native sporadic</th><th>KEEL</th></tr>
+    <tr><td>pole</td><td><em>fell at 9.7 s</em></td><td class="g">held, 2 / 2 runs</td></tr>
+    <tr><td>controller</td><td><em>no CPU for 31 s</em></td><td>~120 commands/s, 31 % of deadlines missed</td></tr>
+    <tr><td>safety monitor deadlines missed</td><td><em>91.9 %</em></td><td class="g">1.7 % / 3.2 %</td></tr>
+    <tr><td>AI CPU, as threads grow 3 → 9</td><td>escapes the budget</td><td class="g">flat, 77 – 83 % (60 % + idle)</td></tr>
+    <tr><td>NN throughput</td><td>8,602 frames/s</td><td>6,653 frames/s</td></tr>
+    <tr><td>keeld overhead · enforcement delay</td><td></td><td>0.2 % · median 6 – 13 ms</td></tr>
+  </table>
+  <p style="font-size:24px">Uncapped priority baselines took the VM down in all 3 attempts (network and disk starved): no data. A 2 ms contract period made things worse. Both are listed, not hidden.</p>
+</section>
+
+<section class="card" id="c5">
+  <div class="k">Use it on your own application</div>
+  <pre><b>$</b> cat robot.conf &gt; /dev/keel                    <i># contracts, admitted or refused</i>
+<b>$</b> keel-run perception ./my_inference_app        <i># unmodified binary, under contract</i>
+<b>$</b> cat /dev/keel                                 <i># what each workload actually received</i>
+
+<b>$</b> tools/keel-admit examples/overcommit.conf     <i># check on the host, before the target</i>
+  5  ADMITTED  contract name=perception role=ai prio=40 limit=60% period=10ms
+  6  <b>REJECTED</b>  contract name=mapping role=ai prio=45 limit=50% period=10ms
+     reserve 'control' at prio 30: control 0.20 + perception 1.20 + mapping 1.00
+     = 2.40 CPU &gt; 0.90 x 2 CPU                  <i># exit status 1</i></pre>
+</section>
+
+<section class="card" id="c6">
+  <div class="k">Native QNX, built with qcc (SDP 8.0, gcc 12.2)</div>
+  <pre><i>SchedSet(pid, tid, SCHED_SPORADIC)</i>   budgets another process's threads from outside
+<i>devctl DCMD_PROC_TIDSTATUS</i>          discovers new threads on /proc/&lt;pid&gt;/ctl every 20 ms
+<i>ClockId + clock_gettime</i>             measures what each workload actually got
+<i>resmgr_attach, iofunc_*</i>             /dev/keel: contracts in, telemetry out
+<i>MsgSend</i>                             controller to plant, 200 Hz
+
+QNX 8.0.0 x86pc x86_64 · 2 CPUs · QEMU/KVM · 128 unit checks · 6 host-tool checks</pre>
+  <p>Found on the target: a budget is a ceiling, not a reservation (R3). Our own orchestration had to run at priority 60, and a management sshd at 62, to survive our experiments.</p>
+</section>
+
+<section class="card" id="c7">
+  <div class="k">Why it matters</div>
+  <h1>Robots will run models whose thread counts change at runtime. KEEL gives QNX developers <em>a contract per workload</em>: admitted, enforced and measured.</h1>
+  <p>Measured behaviour on a VM, not a safety certification. Apache-2.0. Source, raw logs and the steps to reproduce: see the repository.</p>
+  <div class="foot"><span class="logo">KEEL</span> &nbsp;·&nbsp; QNX Global Hackathon 2026</div>
+</section>
+
+<script>
+  const n = new URLSearchParams(location.search).get('c') || '1';
+  document.getElementById('c' + n).classList.add('on');
+</script>
+</body></html>

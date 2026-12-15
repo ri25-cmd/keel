@@ -42,7 +42,7 @@ case "${1:-}" in
     { echo "# qcc build $(date -u +%FT%TZ)"; { qcc -V 2>&1 || true; } | head -4 || true; uname -a
       for p in keeld keel_ctl keel_plant; do echo "+ qcc $p"; qcc -Vgcc_ntox86_64 -O2 -Wall -o "$OUT/$p" "$HERE/qnx/$p.c" -lm -lsocket; done
       for p in keelprobe infer; do echo "+ qcc $p"; qcc -Vgcc_ntox86_64 -O2 -Wall -o "$OUT/$p" "$HERE/experiment/$p.c" -lm -lsocket; done
-      file "$OUT"/* 2>/dev/null || ls -l "$OUT"; } 2>&1 | tee "$HERE/results/build.log"
+      file "$OUT"/* 2>/dev/null || ls -l "$OUT"; } 2>&1 | sed -e "s#$HOME#~#g" -e "s#$HERE#.#g" -e "s#^Linux [^ ]* #Linux (build-host) #" | tee "$HERE/results/build.log"
     test -x "$OUT/keeld" || { echo "build failed"; exit 1; }
     ls -l "$OUT"
     ;;
