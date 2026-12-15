@@ -25,7 +25,7 @@ Status key: ✅ done · ⏳ in progress · ❌ not started · 👤 needs the ent
 | Build and run instructions | Must state the **QNX version, target (hardware or QEMU), toolchain** | README "Build and run on QNX": QNX 8.0 / SDP 8.0, QEMU x86_64 (2 vCPU) via mkqnximage, `qcc -Vgcc_ntox86_64`; one-command `tools/target.sh` flow | ✅ written · ⏳ exact SDP build number after install |
 | Text description | Features and functionality | `docs/DEVPOST.md`, pasted into the form | ✅ drafted · ⏳ results placeholders |
 | Evidence of QNX use | Name the files, functions, output or demo that prove it | `docs/QNX_APIS.md`: every QNX API with file:line; `docs/ARCHITECTURE.md` | ✅ |
-| Video | **Under 3:00**; shows the project **functioning on the device it was built for** (the QEMU target); **public on YouTube**; no third-party trademarks or copyrighted music | Screen recording of the real QNX run and the workstation; voice-over or captions; no music, or our own | ❌ 👤 (YouTube upload uses your account) |
+| Video | **Under 3:00**; shows the project **functioning on the device it was built for** (the QEMU target); **public on YouTube**; no third-party trademarks or copyrighted music | Screen recording of the real QNX run and the workstation; voice-over or captions; no music, or our own | ✅ https://youtu.be/NVNUTch_5-g |
 | Category | Exactly one | **Robotics & Medical** ("real-time applications where timing, safety or reliability is critical"). Alternative: Developer Tooling. Decide before submitting | ⏳ |
 | Codelab (optional bonus) | URL of a tutorial written during the period that teaches a task on QNX 8.0 | `docs/CODELAB.md`: "Give an unmodified thread pool a CPU budget on QNX 8.0" | ✅ drafted · ⏳ PLACEHOLDER output from real runs |
 | English | All materials | ✅ | ✅ |

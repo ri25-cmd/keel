@@ -96,4 +96,4 @@ Every QNX API, with its file and line, is listed in `docs/QNX_APIS.md`.
 - Running the QNX `ai-camera-app` TensorFlow Lite sample, unmodified, under a contract on a Raspberry Pi 5.
 - A schedulability analysis alongside the utilisation check.
 
-**Repository:** https://github.com/ri25-cmd/keel · **Codelab:** https://github.com/ri25-cmd/keel/blob/main/docs/CODELAB.md
+**Video:** https://youtu.be/NVNUTch_5-g · **Repository:** https://github.com/ri25-cmd/keel · **Codelab:** https://github.com/ri25-cmd/keel/blob/main/docs/CODELAB.md

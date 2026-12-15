@@ -24,7 +24,7 @@ network and disk drivers. **Priority plus one KEEL contract** kept the pole up i
 about the same as the 8,602 it got under native sporadic budgets, which let the pole fall at 9.7 s. keeld used
 0.10 % of the CPU.
 
-Video (2:52, narrated): [results/video/keel.mp4](results/video/keel.mp4) · Screenshot: [docs/screenshots/compare-qnx.png](docs/screenshots/compare-qnx.png)
+Video (2:52, narrated): **[YouTube](https://youtu.be/NVNUTch_5-g)** · file: [results/video/keel.mp4](results/video/keel.mp4) · Screenshot: [docs/screenshots/compare-qnx.png](docs/screenshots/compare-qnx.png)
 
 ![KEEL replay of the QNX runs](docs/screenshots/compare-qnx.png)
 

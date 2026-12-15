@@ -172,7 +172,7 @@ runs at prio 30 and the safety monitor at 20. This is a hackathon-scale evidence
 
 ## Links
 
-- Repository: `[[repo URL]]`
-- Video: `[[YouTube URL]]`
+- Repository: https://github.com/ri25-cmd/keel
+- Video: https://youtu.be/NVNUTch_5-g
 - Codelab: [docs/CODELAB.md](CODELAB.md)
 - Architecture: [docs/ARCHITECTURE.md](ARCHITECTURE.md)
