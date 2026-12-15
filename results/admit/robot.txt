@@ -1,0 +1,32 @@
+keel-admit: 2 CPUs, utilisation bound 0.90 (capacity 1.80 CPU)
+            same parser, admission and budget code as keeld (qnx/keeld.c)
+
+  4  ADMITTED  contract name=control    role=control prio=30 reserve=1ms/5ms
+  5  ADMITTED  contract name=monitor    role=safety  prio=20 reserve=2ms/20ms
+  6  ADMITTED  contract name=perception role=ai      prio=40 low=5 limit=60% period=10ms
+
+Admitted contracts, highest priority first. Admission requires, for every reserve,
+the CPU contracted at or above its priority to fit in 1.80 CPU.
+
+  name         role     prio  terms                                CPU
+  perception   ai         40  limit 60% of machine, 10 ms         1.20
+  control      control    30  reserve 1.00 ms / 5.00 ms           0.20
+  monitor      safety     20  reserve 2.00 ms / 20.00 ms          0.10
+
+Workload 'perception': ceiling as its pool grows (contract 1.20 CPU = 60% of 2 CPUs, period 10 ms)
+  native: every thread keeps 6.00 ms / 10 ms, the correct budget for 2 threads
+  keel:   keeld re-divides the workload budget whenever the thread count changes
+
+  threads    native/thread   native CPU      keel/thread     keel CPU
+        1          6.00 ms      0.60               9.50 ms      0.95     
+        2          6.00 ms      1.20               6.00 ms      1.20     
+        3          6.00 ms      1.80 OVER          4.00 ms      1.20     
+        4          6.00 ms      2.00 OVER          3.00 ms      1.20     
+        5          6.00 ms      2.00 OVER          2.40 ms      1.20     
+        6          6.00 ms      2.00 OVER          2.00 ms      1.20     
+        7          6.00 ms      2.00 OVER          1.71 ms      1.20     
+        8          6.00 ms      2.00 OVER          1.50 ms      1.20     
+
+  OVER = ceiling above the contract. Ceilings are upper bounds from the budgets; the CPU
+  actually received is measured on the target by keeld (ClockId) and reported in telemetry.
+exit status 0
