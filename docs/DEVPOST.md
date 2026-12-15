@@ -3,8 +3,7 @@
 **Category:** Robotics & Medical
 **Tagline:** Workload-level CPU contracts for Physical AI on QNX 8.0.
 
-> Every number in "Measured results" is a placeholder `[[R:...]]` that names the raw file it will come from.
-> None may be filled in except from a real QNX 8.0 run committed in `results/raw/`.
+> Every number below comes from a real QNX 8.0 run committed in `results/raw/` (summary: `results/SUMMARY.md`).
 
 ## Inspiration
 
@@ -80,23 +79,36 @@ Every API, with its file and line: [docs/QNX_APIS.md](QNX_APIS.md).
 
 ## Measured results
 
-QNX 8.0, QEMU x86_64, `[[R:results/raw/env.txt — vCPUs, QEMU cmdline]]` vCPUs. Five seeds per
-condition.
+QNX 8.0.0 x86_64, 2 vCPUs, QEMU/KVM (`tools/boot-vm.sh`). The same binaries, seed and unmodified neural-network
+pool (`experiment/infer.c`) in every run. The pool grows from 2 to 8 threads, at prio 40. The controller (200 Hz)
+runs at prio 30 and the safety monitor at 20. This is a hackathon-scale evidence set: 1 to 2 runs per condition.
 
-| Condition | Balance held | Max \|θ\| | Controller deadline misses | Monitor misses | AI throughput (units/s) | AI CPU share |
-|---|---|---|---|---|---|---|
-| control-first | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.monitor.csv]]` | `[[R:*.pool.txt]]` | `[[R:*.keeld.jsonl]]` |
-| priority | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.monitor.csv]]` | `[[R:*.pool.txt]]` | `[[R:*.keeld.jsonl]]` |
-| native-sporadic | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.monitor.csv]]` | `[[R:*.pool.txt]]` | `[[R:*.keeld.jsonl]]` |
-| keel | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.json]]` | `[[R:*.monitor.csv]]` | `[[R:*.pool.txt]]` | `[[R:*.keeld.jsonl]]` |
+| Condition | Pole | Longest controller gap | Monitor deadlines missed | AI CPU (mean) | NN frames/s at 8 threads |
+|---|---|---|---|---|---|
+| native sporadic (6 ms / 10 ms per thread, right for 2 threads) | **fell at 9.7 s** | **31.0 s** | **91.9 %** | 82 % | 8,602 |
+| KEEL (one 60 % contract, re-divided per thread) | **held**, 2 / 2 runs, max tilt 2.1° | 54 ms | **1.7 %, 3.2 %** | 80–81 % | 5,911 – 6,653 |
+| control-first, priority (uncapped FIFO 40 pool) | target hung, 3 attempts | | | | |
 
-- **Premise test (R5):** the victim's CPU share under native sporadic scheduling as the pool grows
-  from 2 to 8 threads: `[[R:results/raw/r5.txt]]`.
-- **Enforcement delay** from a new thread's creation to its budget being applied:
-  `[[R:*.keeld.jsonl apply vs *.pool.txt create]]`.
-- **keeld's own CPU cost:** `[[R:*.keeld.jsonl selfCpu]]`.
+- **Premise test (R5, native QNX, no KEEL):** the victim's share is 35–50 % with 2–3 threads and **0.0 % from the
+  4th thread** on. New threads inherit the per-thread budget (R6), so the aggregate escapes.
+  Raw log: `results/raw/probe-20261215T155126.txt`.
+- **The bound holds as the pool grows:** under KEEL the AI's CPU was flat at 77–83 % from 3 to 9 threads. That figure
+  is the 60 % contract above the other workloads, plus idle CPU used at low priority (a budget is a ceiling, R3).
+- **The cost:** NN throughput fell by 23 %. The controller, running *below* the AI, missed 31 % of its 5 ms
+  deadlines, yet still delivered about 120 commands/s, and the pole held.
+- **Enforcement delay** from a new thread's creation to keeld's `SchedSet` on it: median 5.9–12.8 ms, maximum
+  17.5–19.7 ms.
+- **keeld's own CPU cost:** 0.17–0.21 % of the machine.
+- **Negative result, kept:** a 2 ms contract period made things worse (the pole fell at 21.5 s).
 
 ## Challenges we ran into
+
+- **The experiment took down our own tooling.** On QNX, an uncapped FIFO-40 pool starved our orchestration shell,
+  the default sshd and the disk and network drivers' interrupt threads. Orchestration now runs at prio 60 (QNX `on -p`)
+  with a prio-62 management sshd, records into `/dev/shmem`, and has a watchdog. The uncapped baselines still hung
+  the target, and we report that instead of hiding it.
+- **Real headers found two porting bugs** that the Linux stand-ins had hidden: `RESMGR_OCB_T` is `void`, and sockets
+  need `-lsocket`.
 
 - Proving the premise before building on it. The `keelprobe` experiments (R1–R8) check whether
   sporadic budgets can be set on another process, whether new threads inherit them, and whether
