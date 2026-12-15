@@ -1,0 +1,10 @@
+mkdir: '/dev/shmem/keel-run': Function not implemented
+keeld: /dev/keel ready, 2 CPUs, utilisation bound 0.90, telemetry -> 10.0.2.2:7402
+keel_plant: keel, seed 3, 40 s, trace /dev/shmem/keel-run/keel-20261215T173114-s3.csv
+keel_ctl: pid 1400855 prio 50 period 5000 us work 1000 us -> 10.0.2.2:7400
+{"condition":"keel","seed":3,"seconds":40.0,"balanceLost":false,"lostAtS":null,"maxAbsThetaDeg":1.85,"maxCmdGapMs":12.5,"acts":8006,"ctlMisses":5,"worldStalls":0,"t0Ns":66447376009}
+MsgSend sense: Bad file descriptor
+keel_ctl: 8006 cycles, 5 misses
+rm: chmod '/dev/shmem/keel-run' to 0700: No such file or directory
+rm: /dev/shmem/keel-run: No such file or directory
+run complete: /tmp/keel/results/keel-20261215T173114-s3.*

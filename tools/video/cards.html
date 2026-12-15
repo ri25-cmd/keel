@@ -48,13 +48,13 @@
 <section class="card" id="c4">
   <div class="k">Results · QNX 8.0 · 2 CPUs · results/SUMMARY.md</div>
   <table>
-    <tr><th></th><th>native sporadic</th><th>KEEL</th><th>KEEL + controller at prio 50</th></tr>
-    <tr><td>pole</td><td><em>fell at 9.7 s</em></td><td class="g">held, 2 / 2 runs</td><td class="g">held</td></tr>
-    <tr><td>controller</td><td><em>no CPU for 31 s</em></td><td>31 % missed</td><td class="g">4 / 8,006 missed · 10 ms gap</td></tr>
-    <tr><td>safety monitor deadlines missed</td><td><em>91.9 %</em></td><td class="g">1.7 % / 3.2 %</td><td class="g">1.0 %</td></tr>
+    <tr><th></th><th>native sporadic</th><th>KEEL</th><th>KEEL + controller prio 50 · 3 runs</th></tr>
+    <tr><td>pole</td><td><em>fell at 9.7 s</em></td><td class="g">held, 2 / 2 runs</td><td class="g">held, 3 / 3 runs</td></tr>
+    <tr><td>controller</td><td><em>no CPU for 31 s</em></td><td>31 % missed</td><td class="g">4–7 / ~8,000 missed · ≤ 13 ms gap</td></tr>
+    <tr><td>safety monitor deadlines missed</td><td><em>91.9 %</em></td><td class="g">1.7 % / 3.2 %</td><td class="g">0.8 – 1.1 %</td></tr>
     <tr><td>AI CPU, as threads grow 3 → 9</td><td>escapes</td><td class="g">flat, 77 – 83 %</td><td class="g">flat, 81 %</td></tr>
-    <tr><td>NN throughput</td><td>8,602 frames/s</td><td>6,653 frames/s</td><td class="g">8,938 frames/s</td></tr>
-    <tr><td>keeld CPU · enforce delay</td><td></td><td>0.2 % · 6–13 ms</td><td>0.10 % · median 10 ms</td></tr>
+    <tr><td>NN throughput</td><td>8,602 frames/s</td><td>6,653 frames/s</td><td class="g">8,530 – 8,938 frames/s</td></tr>
+    <tr><td>keeld CPU · enforce delay</td><td></td><td>0.2 % · 6–13 ms</td><td>0.10 % · 8–12 ms</td></tr>
   </table>
   <p style="font-size:24px">Controller at prio 50 <em>without</em> KEEL: the target hung in 3 / 3 attempts (network and disk starved). Priority picks who goes first; the contract bounds how much the AI takes. A 2 ms period did worse: listed, not hidden.</p>
 </section>

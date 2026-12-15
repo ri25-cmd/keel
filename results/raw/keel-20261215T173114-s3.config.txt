@@ -1,0 +1,6 @@
+condition=keel seed=3 seconds=40 stamp=20261215T173114
+uname=QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+ncpu=2
+workload=infer pool=/tmp/keel/infer
+prio: plant=63 keeld=62 telemetry=61 control=50 ai=40 monitor=20
+contract: perception limit=60% period=10000us low=5 (enforced only in keel)

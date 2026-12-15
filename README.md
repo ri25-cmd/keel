@@ -19,9 +19,10 @@ received. Programs under contract are not modified, recompiled or relinked.
 
 **Headline result (QNX 8.0, 2 CPUs, the same neural-network pool growing from 2 to 8 threads):**
 giving the controller top priority *alone* hung the target in 3 attempts out of 3: the AI pool starved the
-network and disk drivers. **Priority plus one KEEL contract** kept the pole up. The controller missed 4 of 8,006
-deadlines (0.05 %), the safety monitor missed 1.0 %, and the AI still delivered 8,938 frames/s, against 8,602 under
-native sporadic budgets, which let the pole fall at 9.7 s. keeld used 0.10 % of the CPU.
+network and disk drivers. **Priority plus one KEEL contract** kept the pole up in **3 of 3 runs**. The controller missed 4–7 of about
+8,000 deadlines (under 0.1 %), the safety monitor missed 0.8–1.1 %, and the AI still delivered 8,530–8,938 frames/s,
+about the same as the 8,602 it got under native sporadic budgets, which let the pole fall at 9.7 s. keeld used
+0.10 % of the CPU.
 
 Video (2:35, narrated): [results/video/keel.mp4](results/video/keel.mp4) · Screenshot: [docs/screenshots/compare-qnx.png](docs/screenshots/compare-qnx.png)
 
@@ -29,6 +30,18 @@ Video (2:35, narrated): [results/video/keel.mp4](results/video/keel.mp4) · Scre
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · QNX APIs by file and line:
 [docs/QNX_APIS.md](docs/QNX_APIS.md) · Codelab: [docs/CODELAB.md](docs/CODELAB.md)
+
+## For judges: the 60-second tour
+
+| Look at | What it shows |
+|---|---|
+| [results/SUMMARY.md](results/SUMMARY.md) | Every QNX 8.0 run, failures included, generated from [results/raw](results/raw) by  |
+| [results/raw/probe-20261215T155126.txt](results/raw/probe-20261215T155126.txt) | R5, the premise: a native sporadic pool sized for 2 threads drives another task to 0.0 % from its 4th thread |
+| [results/video/keel.mp4](results/video/keel.mp4) | 2:38 narrated video; the replay is drawn frame by frame from the target's logs |
+| [qnx/keeld.c](qnx/keeld.c) | The daemon:  (/dev/keel), , , . Map: [docs/QNX_APIS.md](docs/QNX_APIS.md) |
+| [results/admit/overcommit.txt](results/admit/overcommit.txt) |  refusing a contract set that does not fit, with the arithmetic |
+| [results/build.log](results/build.log) | The  build for QNX 8.0 x86_64 |
+| [docs/CODELAB.md](docs/CODELAB.md) | 30-minute tutorial with real target output |
 
 ## What is in the box
 
@@ -141,7 +154,7 @@ is exactly right for 2 threads, 6 ms / 10 ms per thread. KEEL gets one contract 
 |---|---|---|---|---|---|---|
 | **native-sporadic** | **fell at 9.7 s** | **31.0 s** (the controller got no CPU) | **91.9 %** | 82 % | 8,602 | [native-sporadic-20261215T162009-s1](results/raw) |
 | **keel** | held, max tilt 2.1° | 54 ms | **1.7 %** | 81 % | 6,653 | [keel-20261215T155452-s1](results/raw) |
-| **keel + controller at prio 50** | held, max tilt 2.1° | **10 ms** (4 of 8,006 deadlines missed) | **1.0 %** | 81 % | **8,938** | [keel-20261215T172202-s1](results/raw) |
+| **keel + controller at prio 50** (3 runs) | **held 3 / 3**, max tilt ≤ 2.1° | **9–13 ms** (4–7 of ~8,000 deadlines missed) | **0.8–1.1 %** | 81 % | **8,530–8,938** | [keel-20261215T172202-s1](results/raw) |
 | **keel** (repeat) | held, max tilt 2.1° | (not recorded) | **3.2 %** | 80 % | 5,911 | [keel-20261215T160623-s1](results/raw) |
 | control-first, priority | did not complete | | | | | see below |
 

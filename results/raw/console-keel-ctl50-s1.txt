@@ -2,9 +2,3 @@ mkdir: '/dev/shmem/keel-run': Function not implemented
 keeld: /dev/keel ready, 2 CPUs, utilisation bound 0.90, telemetry -> 10.0.2.2:7402
 keel_plant: keel, seed 1, 40 s, trace /dev/shmem/keel-run/keel-20261215T172202-s1.csv
 keel_ctl: pid 1028119 prio 50 period 5000 us work 1000 us -> 10.0.2.2:7400
-{"condition":"keel","seed":1,"seconds":40.0,"balanceLost":false,"lostAtS":null,"maxAbsThetaDeg":2.09,"maxCmdGapMs":10.1,"acts":8006,"ctlMisses":4,"worldStalls":0,"t0Ns":15305929703}
-MsgSend sense: No such process
-keel_ctl: 8006 cycles, 4 misses
-rm: chmod '/dev/shmem/keel-run' to 0700: No such file or directory
-rm: /dev/shmem/keel-run: No such file or directory
-run complete: /tmp/keel/results/keel-20261215T172202-s1.*

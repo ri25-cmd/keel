@@ -81,8 +81,9 @@ Every API, with its file and line: [docs/QNX_APIS.md](QNX_APIS.md).
 ## Measured results
 
 **Headline:** on QNX 8.0, a controller with top priority *alone* still lost the machine: the growing AI pool hung the
-target 3 times out of 3. **Priority plus one KEEL contract** gave 4 missed deadlines in 8,006 (0.05 %), 1.0 % monitor
-misses, and *more* AI throughput than native per-thread budgets (8,938 against 8,602 frames/s), at 0.10 % overhead.
+target 3 times out of 3. **Priority plus one KEEL contract** held the pole in 3 of 3 runs, with 4–7 missed deadlines in about 8,000
+(under 0.1 %), 0.8–1.1 % monitor misses, and the same AI throughput as native per-thread budgets (8,530–8,938 against
+8,602 frames/s), at 0.10 % overhead.
 
 QNX 8.0.0 x86_64, 2 vCPUs, QEMU/KVM (`tools/boot-vm.sh`). The same binaries, seed and unmodified neural-network
 pool (`experiment/infer.c`) in every run. The pool grows from 2 to 8 threads, at prio 40. The controller (200 Hz)
@@ -92,7 +93,7 @@ runs at prio 30 and the safety monitor at 20. This is a hackathon-scale evidence
 |---|---|---|---|---|---|
 | native sporadic (6 ms / 10 ms per thread, right for 2 threads) | **fell at 9.7 s** | **31.0 s** | **91.9 %** | 82 % | 8,602 |
 | KEEL (one 60 % contract, re-divided per thread) | **held**, 2 / 2 runs, max tilt 2.1° | 54 ms | **1.7 %, 3.2 %** | 80–81 % | 5,911 – 6,653 |
-| **KEEL + controller at prio 50** | **held**, max tilt 2.1° | **10 ms** (4 / 8,006 deadlines missed) | **1.0 %** | 81 % | **8,938** |
+| **KEEL + controller at prio 50** (3 runs) | **held 3 / 3** | **9–13 ms** (4–7 / ~8,000 deadlines missed) | **0.8–1.1 %** | 81 % | **8,530–8,938** |
 | control-first (controller at prio 50, AI uncapped) | target hung, 3 / 3 attempts: network and disk starved | | | | |
 
 - **Premise test (R5, native QNX, no KEEL):** the victim's share is 35–50 % with 2–3 threads and **0.0 % from the
