@@ -15,7 +15,8 @@ const replay = path.resolve(a.replay ?? 'results/video/replay-qnx.mp4');
 const out = path.resolve(a.out ?? 'results/video/keel.mp4');
 const tmp = path.resolve('build/video'); fs.mkdirSync(tmp, { recursive: true });
 // card, seconds (the replay is inserted after card 3)
-const plan = [[1, 9], [2, 12], [3, 7], ['replay'], [4, 18], [5, 16], [6, 14], [7, 10]];
+// 'hook': the decisive seconds of the replay first (2 s to 16.5 s: the pool grows, the left pole falls at 9.7 s)
+const plan = [['hook'], [1, 9], [2, 12], [3, 7], ['replay'], [4, 18], [5, 16], [6, 14], [7, 10]];
 
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true });
@@ -31,6 +32,11 @@ const voice = (name, secs) => {
   execFileSync(ffmpeg, [...args, '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '160k', a], { stdio: 'ignore' }); audio.push(a);
 };
 for (let [c, secs] of plan) {
+  if (c === 'hook') {
+    const hk = path.join(tmp, 'hook.mp4');
+    execFileSync(ffmpeg, ['-y', '-ss', '2', '-i', replay, '-t', '14.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-r', '30', hk], { stdio: 'ignore' });
+    segs.push(hk); voice('hook', 14.5); continue;
+  }
   if (c === 'replay') { segs.push(replay); voice('replay', dur(replay)); continue; }
   const n = path.join(NARR, `c${c}.wav`); if (fs.existsSync(n)) secs = Math.max(secs, Math.ceil(dur(n) + 1.2));
   voice(`c${c}`, secs);

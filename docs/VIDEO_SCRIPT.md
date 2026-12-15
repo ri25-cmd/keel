@@ -1,6 +1,9 @@
 # Video script (as narrated in results/video/keel.mp4)
 
-Narration: Windows offline TTS (tools/video/tts.ps1) from tools/video/narration/*.txt. Replace the .wav files with your own recording and re-run `node tools/video/assemble.mjs`. Every number is from results/SUMMARY.md.
+Narration: Windows offline TTS (tools/video/tts.ps1) from tools/video/narration/*.txt. Every number is from results/SUMMARY.md.
+
+## hook
+Same QNX 8 machine. Same AI. Same binaries. On the left, the AI's threads multiply, and the robot falls. On the right, KEEL holds it up.
 
 ## c1
 One chip runs a balance controller, a safety monitor, and an AI model whose thread pool grows from two to eight threads. QNX 8 budgets threads. Not workloads.

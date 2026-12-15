@@ -1,0 +1,1 @@
+Same QNX 8 machine. Same AI. Same binaries. On the left, the AI's threads multiply, and the robot falls. On the right, KEEL holds it up.
