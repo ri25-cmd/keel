@@ -33,8 +33,9 @@ $BIN/keel_plant -d "$SECS" -c live -o "$OUT" -n "$(basename "$RUN")" -t "$VIEW:7
 $BIN/keel_ctl --prio 50 & kw "attach control $!"
 $BIN/keelprobe ctl "$SECS" 20 20 2 > "$RUN.monitor.csv" & kw "attach monitor $!"
 sleep 3
-$POOL 2 8 3000 40 $BUDGET_US 10000 > "$RUN.pool.txt" &
-kw "attach perception $!"
+# The AI program is unmodified: keel-run puts it under the contract before its first instruction.
+echo ">>> $BIN/keel-run perception $POOL 2 8 3000 40 $BUDGET_US 10000"
+$BIN/keel-run perception $POOL 2 8 3000 40 $BUDGET_US 10000 > "$RUN.pool.txt" &
 
 echo ">>> native sporadic, ${BUDGET_US} us per thread: watch the monitor as the AI pool grows"
 sleep 25
