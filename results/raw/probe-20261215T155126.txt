@@ -1,0 +1,258 @@
+# keelprobe Part A  QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+CPU:X86_64 Release:8.0.0  FreeMem:1875MB/2047MB BootTime:Dec 15 15:51:06 UTC 2026
+Processes: 22, Threads: 116
+Processor1: 524974 Intel 686 F6M140S2 2495MHz FPU 
+Processor2: 524974 Intel 686 F6M140S2 2495MHz FPU 
+# NCPU=2
+## R1: external SchedSet(SCHED_SPORADIC) on another process's threads
+## victim: 2 spinners FIFO 10; rogue: 2 spinners FIFO 40; cap rogue at 3 ms / 10 ms per thread
+### victim share, rogue uncapped (expect ~0)
+t_s,cpu_share_pct_of_2_cpus
+1,0.0
+2,0.0
+3,0.0
+### cap (keelprobe exits after applying it: R2)
+  tid 1 -> policy 4 (SPORADIC=4) prio 40 low 5
+  tid 2 -> policy 4 (SPORADIC=4) prio 40 low 5
+  tid 3 -> policy 4 (SPORADIC=4) prio 40 low 5
+capped 3 threads; keelprobe now exits - enforcement is the kernel's
+### victim share, rogue capped (expect ~70: rogue holds 30% per CPU)
+t_s,cpu_share_pct_of_2_cpus
+1,62.2
+2,61.4
+3,62.1
+4,63.1
+5,63.0
+### rogue share, capped (expect ~30)
+t_s,cpu_share_pct_of_2_cpus
+1,35.9
+2,36.0
+3,36.1
+4,36.4
+5,36.5
+## R7: re-applying an identical budget at 100 Hz (expect victim within 3 points of R1)
+t_s,cpu_share_pct_of_2_cpus
+1,62.4
+2,62.6
+3,63.2
+4,63.2
+5,63.0
+## R3: capped rogue alone (expect > 90: budget-exhausted threads still use idle CPU at low prio)
+t_s,cpu_share_pct_of_2_cpus
+1,98.9
+2,98.9
+3,98.9
+4,98.6
+5,98.5
+## R5: native sporadic, growing pool 2 -> 8 threads, creator SPORADIC 6 ms / 10 ms (sized for 2 threads)
+## the decisive question: does the victim's share fall as threads are added?
+pool pid 1253396 policy SPORADIC prio 40: 2 threads now, +1 every 3000 ms up to 8
+create,49988772426,1,policy=SPORADIC,prio=40
+create,50094450584,2,policy=SPORADIC,prio=40
+t_s,cpu_share_pct_of_2_cpus
+1,45.3
+work,50989298522,2,1318
+work,51989089998,2,1284
+2,35.4
+3,39.5
+create,52992208743,3,policy=SPORADIC,prio=40
+work,52996117215,3,1536
+4,49.6
+work,53998165181,3,1142
+work,54989274563,3,1262
+5,47.7
+6,49.7
+create,56004172499,4,policy=SPORADIC,prio=40
+work,56004310075,4,1304
+work,56991141909,4,2549
+7,0.1
+work,57992051352,4,2515
+8,0.0
+create,145017333345,5,policy=SPORADIC,prio=40
+work,145018468347,5,217019
+create,145040395822,6,policy=SPORADIC,prio=40
+work,145053214539,6,58
+create,145081259226,7,policy=SPORADIC,prio=40
+work,145095260451,7,101
+create,145109945749,8,policy=SPORADIC,prio=40
+work,145130225364,8,73
+work,145151214409,8,39
+work,145172214826,8,41
+work,145193313846,8,48
+work,145214199102,8,48
+work,145235323577,8,40
+work,145256218733,8,37
+work,145277183820,8,54
+work,145298212810,8,52
+work,145319212374,8,55
+work,145340187121,8,58
+work,145361189598,8,52
+work,145382239990,8,57
+work,145403187736,8,50
+work,145424200270,8,51
+work,145445189318,8,60
+work,145466205988,8,50
+work,145487207787,8,50
+work,145508221407,8,57
+work,145529454844,8,51
+work,145550208140,8,57
+work,145571184766,8,58
+work,145592184534,8,58
+work,145613197894,8,57
+work,145634198359,8,55
+work,145655206426,8,54
+work,145676188838,8,51
+work,145697212310,8,53
+work,145718190392,8,55
+work,145739189778,8,59
+work,145760294578,8,53
+work,145781212218,8,59
+work,145802201673,8,60
+work,145823219103,8,59
+work,145844192726,8,57
+work,145865189212,8,61
+work,145886201203,8,52
+work,145907207315,8,56
+work,145928218375,8,53
+work,145949215468,8,50
+work,145970207484,8,54
+work,145991187590,8,53
+9,0.0
+work,146012188128,8,58
+work,146033190368,8,57
+work,146054192450,8,58
+work,146075182821,8,55
+work,146096250283,8,54
+work,146117194640,8,56
+work,146138191267,8,60
+work,146159194710,8,61
+work,146180266677,8,57
+work,146201266146,8,49
+work,146222199433,8,55
+work,146243384554,8,59
+work,146264254681,8,43
+work,146285250398,8,42
+work,146306213120,8,40
+work,146327195628,8,50
+work,146348199511,8,52
+work,146369187546,8,56
+work,146390184673,8,56
+work,146411217747,8,57
+work,146432189141,8,47
+work,146453194477,8,55
+work,146474212509,8,61
+work,146495206785,8,56
+work,146516193963,8,62
+work,146537195305,8,56
+work,146558186421,8,58
+work,146579188097,8,55
+work,146600182758,8,61
+work,146621191385,8,50
+work,146642214488,8,48
+work,146663195826,8,56
+work,146684202434,8,62
+work,146705185437,8,53
+work,146726209878,8,56
+work,146747373083,8,46
+work,146768192893,8,45
+work,146789208763,8,53
+work,146810192062,8,53
+work,146831190257,8,57
+work,146852193998,8,59
+work,146873183643,8,52
+work,146894190502,8,55
+10,0.0
+work,146999070261,8,272
+work,147997074820,8,2394
+11,0.0
+12,0.0
+work,149004435543,8,2202
+work,149990303424,8,2504
+13,0.0
+work,150998308415,8,2659
+14,0.0
+15,0.0
+work,152006137890,8,2630
+work,152993340938,8,2582
+16,0.0
+work,153998314712,8,2608
+17,0.0
+18,0.0
+work,155008044413,8,2461
+work,155995047345,8,2592
+19,0.0
+work,157003069533,8,2676
+20,0.0
+work,157990091122,8,2227
+21,0.0
+work,159008504352,8,2149
+22,0.0
+work,159995501861,8,2461
+23,0.0
+work,160998559747,8,2539
+24,0.0
+## R6: external cap at 2 threads, then growth: do new threads inherit or escape the cap?
+pool pid 1556500 policy FIFO prio 40: 2 threads now, +1 every 3000 ms up to 8
+create,162026341169,1,policy=FIFO,prio=40
+create,162127467616,2,policy=FIFO,prio=40
+  tid 1 -> policy 4 (SPORADIC=4) prio 40 low 5
+  tid 2 -> policy 4 (SPORADIC=4) prio 40 low 5
+  tid 3 -> policy 4 (SPORADIC=4) prio 40 low 5
+capped 3 threads; keelprobe now exits - enforcement is the kernel's
+work,163039194600,2,2137
+work,164028044129,2,1067
+t_s,cpu_share_pct_of_2_cpus
+1,41.8
+create,165030411004,3,policy=SPORADIC,prio=40
+2,47.5
+work,165037100256,3,1319
+work,166038398319,3,1409
+3,46.0
+work,167039595444,3,1510
+4,35.1
+create,168043114441,4,policy=SPORADIC,prio=40
+work,168043375257,4,1312
+5,45.6
+work,169032332688,4,2494
+6,0.0
+work,170032272573,4,2550
+7,0.0
+create,171035071022,5,policy=SPORADIC,prio=40
+work,171038053148,5,2518
+8,0.0
+work,172033046816,5,2636
+9,0.0
+work,173034063020,5,2570
+10,0.0
+create,174038258136,6,policy=SPORADIC,prio=40
+work,174052041085,6,2670
+11,0.0
+work,175034288601,6,2439
+12,0.0
+work,176027274612,6,2485
+13,0.0
+create,177049282696,7,policy=SPORADIC,prio=40
+work,177052286706,7,2686
+14,0.0
+work,178029304039,7,2507
+15,0.0
+work,179036047716,7,2630
+16,0.0
+create,180055078220,8,policy=SPORADIC,prio=40
+work,180058050973,8,2569
+17,0.0
+work,181042093856,8,2512
+18,0.0
+work,182034130580,8,2478
+19,0.0
+work,183045408533,8,2493
+20,0.0
+work,184032187670,8,2517
+21,0.0
+work,185039224594,8,2640
+22,0.0
+work,186047250364,8,2623
+23,0.0
+work,187034212270,8,2420
+24,0.0
+# done

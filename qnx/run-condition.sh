@@ -1,4 +1,7 @@
 #!/bin/sh
+# The orchestrating shell must outrank the workloads it starts and stops (an AI pool at
+# FIFO 40 on every CPU would otherwise starve it): re-run at priority 60 with QNX on(1).
+[ -n "${KEEL_HI:-}" ] || KEEL_HI=1 exec on -p 60f /bin/sh "$0" "$@"
 # Run one experimental condition on the QNX target. Everything that decides the
 # outcome runs here: plant (physics), controller, AI workload and keeld. The
 # host only receives telemetry for display.

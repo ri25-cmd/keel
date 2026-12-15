@@ -18,15 +18,22 @@ OUT=$HERE/build/x86_64
 # shellcheck disable=SC1090
 source "${QNX_ENV:-$HOME/qnx800/qnxsdp-env.sh}" >/dev/null
 
-ip_of_target() { (cd "$VM" && mkqnximage --getip); }
-SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
+# KEEL_TARGET=localhost-2222: the target booted by tools/boot-vm.sh (user-mode net, no root).
+if [ "${KEEL_TARGET:-}" = localhost-2222 ]; then
+  ip_of_target() { echo 127.0.0.1; }; PORT_OPT=(-o Port=2223)
+else
+  ip_of_target() { (cd "$VM" && mkqnximage --getip); }; PORT_OPT=()
+fi
+KEY=${KEEL_KEY:-$HOME/.ssh/keel_qnx}
+SSH_OPTS=(-i "$KEY" -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "${PORT_OPT[@]}")
 
 case "${1:-}" in
   image)
     mkdir -p "$VM" && cd "$VM"
+    [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -C keel-qnx-target -f "$KEY"
     # 2 vCPUs: the fair-baseline arithmetic in run-condition.sh is derived from NCPU, and the
     # experiment is specified on 2 (docs/ARCHITECTURE.md). KEEL_IMAGE_OPTS adds mkqnximage options.
-    mkqnximage --type=qemu --arch=x86_64 ${KEEL_IMAGE_OPTS:-} --run=-h
+    mkqnximage --type=qemu --arch=x86_64 --cpu=2 --ssh-ident="$KEY.pub" ${KEEL_IMAGE_OPTS:-} --run=-h
     echo "target ip: $(mkqnximage --getip)"
     ;;
   build)
@@ -66,6 +73,7 @@ case "${1:-}" in
   ip) ip_of_target ;;
   ssh) exec ssh "${SSH_OPTS[@]}" root@"$(ip_of_target)" ;;
   hostip)
+    [ "${KEEL_TARGET:-}" = localhost-2222 ] && { echo 10.0.2.2; exit 0; }
     # The host address on the target's subnet: the local address the kernel would use to reach it.
     ip route get "$(ip_of_target)" | sed -n 's/.* src \([0-9.]*\).*/\1/p'
     ;;

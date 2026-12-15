@@ -1,4 +1,7 @@
 #!/bin/sh
+# The orchestrating shell must outrank the workloads it starts and stops (an AI pool at
+# FIFO 40 on every CPU would otherwise starve it): re-run at priority 60 with QNX on(1).
+[ -n "${KEEL_HI:-}" ] || KEEL_HI=1 exec on -p 60f /bin/sh "$0" "$@"
 # Part A of experiment/EXPERIMENT.md, run unattended on the QNX target.
 # Answers, with native QNX 8.0 only (no keeld), whether KEEL's premise holds.
 # Raw keelprobe output goes to $OUT/probe-<stamp>.txt; nothing is summarised here.

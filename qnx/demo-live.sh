@@ -1,4 +1,7 @@
 #!/bin/sh
+# The orchestrating shell must outrank the workloads it starts and stops (an AI pool at
+# FIFO 40 on every CPU would otherwise starve it): re-run at priority 60 with QNX on(1).
+[ -n "${KEEL_HI:-}" ] || KEEL_HI=1 exec on -p 60f /bin/sh "$0" "$@"
 # The live demonstration for the video. One running system, nothing restarted:
 #   1. native per-thread budgets, while the AI pool grows: the monitor starves
 #   2. one write to /dev/keel puts the whole pool under a workload contract:
