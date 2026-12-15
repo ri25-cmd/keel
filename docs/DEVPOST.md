@@ -1,6 +1,7 @@
 # KEEL — Intelligence without interference
 
 **Category:** Robotics & Medical
+**Repository:** https://github.com/ri25-cmd/keel
 **Tagline:** Workload-level CPU contracts for Physical AI on QNX 8.0.
 
 > Every number below comes from a real QNX 8.0 run committed in `results/raw/` (summary: `results/SUMMARY.md`).

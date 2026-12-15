@@ -17,6 +17,10 @@ received. Programs under contract are not modified, recompiled or relinked.
 > by `tools/summarize.mjs` into [results/SUMMARY.md](results/SUMMARY.md). Runs that failed are listed there too.
 > This is a hackathon-scale evidence set: 1 to 2 runs per condition, on a VM rather than hardware.
 
+Video (2:06): [results/video/keel.mp4](results/video/keel.mp4) · Screenshot: [docs/screenshots/compare-qnx.png](docs/screenshots/compare-qnx.png)
+
+![KEEL replay of the QNX runs](docs/screenshots/compare-qnx.png)
+
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · QNX APIs by file and line:
 [docs/QNX_APIS.md](docs/QNX_APIS.md) · Codelab: [docs/CODELAB.md](docs/CODELAB.md)
 
