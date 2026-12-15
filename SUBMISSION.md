@@ -9,7 +9,7 @@ Status key: ✅ done · ⏳ in progress · ❌ not started · 👤 needs the ent
 
 | Requirement (rules wording, condensed) | How KEEL meets it | Status |
 |---|---|---|
-| Runs on or targets QNX 8.0 (an application, driver, library or component; QEMU allowed) | keeld, keel_ctl and keel_plant are QNX 8.0 processes, built with qcc and run on QEMU x86_64 | ⏳ awaiting the SDP install |
+| Runs on or targets QNX 8.0 (an application, driver, library or component; QEMU allowed) | keeld, keel_ctl, keel_plant, keelprobe and infer built with qcc (SDP 8.0, gcc 12.2) and run on QNX 8.0.0 x86_64 under QEMU/KVM: results/build.log, results/raw/ | ✅ |
 | Created between 2 Nov and 15 Dec 2026 | All code was written on 14–15 Dec 2026; the git history will show this | ✅ |
 | Original work owned by the entrant; open-source components properly licensed | No third-party code is vendored. Built with Claude Code as an assistant; disclosed in the README | ✅ |
 | Third-party SDKs/APIs used under their terms | Only QNX SDP 8.0 (QNX Everywhere, non-commercial) and Node.js | ✅ |
@@ -21,7 +21,7 @@ Status key: ✅ done · ⏳ in progress · ❌ not started · 👤 needs the ent
 |---|---|---|---|
 | Public repo | GitHub, GitLab or Bitbucket; all source, assets, build and run instructions | 👤 Create a GitHub repo `keel` under your account and push | ❌ 👤 |
 | Licence | Open-source licence file, detectable in the About section | `LICENSE` (Apache-2.0) at the repo root | ✅ |
-| Proof it runs on QNX | The repo must show it genuinely builds for or runs on QNX 8.0, "not merely named in the README" | Commit the raw QNX run output (`results/raw/`), the build log from qcc, and `pidin` / `cat /dev/keel` captures | ❌ |
+| Proof it runs on QNX | The repo must show it genuinely builds for or runs on QNX 8.0, "not merely named in the README" | `results/raw/` (probe, runs, `cat /dev/keel` captures as *.keel.txt), `results/build.log`, `results/SUMMARY.md` | ✅ |
 | Build and run instructions | Must state the **QNX version, target (hardware or QEMU), toolchain** | README "Build and run on QNX": QNX 8.0 / SDP 8.0, QEMU x86_64 (2 vCPU) via mkqnximage, `qcc -Vgcc_ntox86_64`; one-command `tools/target.sh` flow | ✅ written · ⏳ exact SDP build number after install |
 | Text description | Features and functionality | `docs/DEVPOST.md`, pasted into the form | ✅ drafted · ⏳ results placeholders |
 | Evidence of QNX use | Name the files, functions, output or demo that prove it | `docs/QNX_APIS.md`: every QNX API with file:line; `docs/ARCHITECTURE.md` | ✅ |
@@ -45,10 +45,10 @@ Stage One is pass/fail: the project must fit the theme and genuinely use QNX 8.0
 
 ## Honesty gate before submitting
 
-- [ ] No `[[R:…]]` placeholder remains in README.md or DEVPOST.md, **or** the remaining ones are explicitly
+- [x] No `[[R:…]]` placeholder remains in README.md or DEVPOST.md, **or** the remaining ones are explicitly
       labelled "not measured" in the submitted text.
-- [ ] No PLACEHOLDER block remains in CODELAB.md without the same label.
-- [ ] Nothing from `tools/fixture.mjs` or `tools/dev-host.sh` (Linux development mode) appears as a QNX result.
-- [ ] `results/build.log` and `results/raw/` committed; the README's unverified-assumption list updated with
+- [x] No PLACEHOLDER block remains in CODELAB.md without the same label.
+- [x] Nothing from `tools/fixture.mjs` or `tools/dev-host.sh` (Linux development mode) appears as a QNX result.
+- [x] `results/build.log` and `results/raw/` committed; the README's unverified-assumption list updated with
       what the first run confirmed or refuted.
-- [ ] No credentials, licence keys or personal paths in the repository.
+- [x] No credentials, licence keys or personal paths in the repository.

@@ -2,9 +2,8 @@
 
 **Time:** 30 minutes. **You need:** QNX SDP 8.0, a QNX 8.0 x86_64 QEMU target (`mkqnximage`), and root on the target.
 
-> **Status of the sample output.** Every block marked `PLACEHOLDER` below is the format the tools print.
-> It is **not** a measured result. The placeholders are replaced with real target output in
-> `results/raw/` once the runs are done. Do not quote numbers from a placeholder.
+> **Sample output.** Every output block below was printed by these tools on QNX 8.0.0 x86_64 (2 vCPUs, QEMU/KVM)
+> on 15 Dec 2026. The full files are in `results/raw/`.
 
 ## What you will learn
 
@@ -57,7 +56,7 @@ cd /tmp/keel
 The pool prints a `create,` line for each thread, with the policy that thread actually received:
 
 ```text
-PLACEHOLDER: create,<mono_ns>,3,policy=<FIFO|SPORADIC>,prio=40
+create,52992208743,3,policy=SPORADIC,prio=40        # results/raw/probe-20261215T155126.txt (R5)
 ```
 
 Plot `victim.csv` against the `create` times. If new threads inherit the sporadic budget, every thread adds
@@ -65,7 +64,12 @@ another 30% of a CPU at priority 40. The pool's total therefore grows with its s
 falls. This is experiment R5 in `experiment/EXPERIMENT.md`.
 
 ```text
-PLACEHOLDER: t_s,cpu_share_pct_of_<n>_cpus
+t_s,cpu_share_pct_of_2_cpus      # victim share; pool: 2 threads, then 3, then 4 at t = 6 s
+1,45.3
+3,39.5
+5,47.7
+7,0.1
+8,0.0
 ```
 
 ## 3. Budget another process from outside
@@ -80,8 +84,11 @@ Whatever holds afterwards is held by the kernel, not by the tool.
 ```
 
 ```text
-PLACEHOLDER:   tid <n> -> policy <p> (SPORADIC=<p>) prio 40 low 5
-PLACEHOLDER: capped <n> threads; keelprobe now exits - enforcement is the kernel's
+  tid 1 -> policy 4 (SPORADIC=4) prio 40 low 5
+  tid 2 -> policy 4 (SPORADIC=4) prio 40 low 5
+  tid 3 -> policy 4 (SPORADIC=4) prio 40 low 5
+capped 3 threads; keelprobe now exits - enforcement is the kernel's
+# victim share before the cap: 0.0 %; after it: 61-63 % (R1)
 ```
 
 Read the code in `experiment/keelprobe.c` (`for_each_thread`, `cap_one`).
@@ -102,10 +109,18 @@ cat /dev/keel
 ```
 
 ```text
-PLACEHOLDER: keeld  mode=keel  cpus=<n>  bound=0.90
-PLACEHOLDER: perception   ai       prio 40  threads  <n>  cpu  <x>%  ok
-PLACEHOLDER:     pid <p> tid <t> SPORADIC 40 budget <us> us
+keeld  mode=keel  cpus=2  bound=0.90             # results/raw/keel-20261215T155452-s1.keel.txt, end of run
+monitor      safety   prio 20  threads  2  cpu   5.0%  ok
+perception   ai       prio 40  threads  9  cpu  83.8%  violated 83.8% > 60% while 'control' starved
+    pid 2068504 tid 1 SPORADIC 40 budget 1333 us
+    pid 2068504 tid 2 SPORADIC 5 budget 1333 us      # budget spent: now at the low priority
 ```
+
+Note what keeld reports at the end of that run: the AI's total is 83.8 %, not 60 %. A spent budget drops a thread
+to the low priority, where it keeps using CPU nobody else is using (a sporadic budget is a ceiling under
+contention, not a cap). keeld flags it because the controller, below the AI, got 5.8 % of the 10 % it reserved.
+Read README *Results* for what that cost.
+
 
 As the pool grows from 2 to 8 threads, each thread's budget shrinks and the total stays constant. With 2 CPUs and a
 60% limit, the total is 12 ms per 10 ms: 6 ms each at 2 threads and 1.5 ms each at 8. This division is tested on
@@ -124,7 +139,7 @@ cat /dev/keel
 `infer` prints `work,<mono_ns>,<threads>,<frames>` once a second: useful throughput under the contract.
 
 ```text
-PLACEHOLDER: work,<mono_ns>,<threads>,<frames in the last second>
+work,19262138127,2,7152                          # results/raw/keel-20261215T160623-s1.pool.txt
 ```
 
 ## 6. Admission control
