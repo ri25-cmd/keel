@@ -18,7 +18,7 @@ received. Programs under contract are not modified, recompiled or relinked.
 > This is a hackathon-scale evidence set: 1 to 2 runs per condition, on a VM rather than hardware.
 
 **Headline result (QNX 8.0, 2 CPUs, the same neural-network pool growing from 2 to 8 threads):**
-giving the controller top priority *alone* hung the target in 3 attempts out of 3: the AI pool starved the
+giving the controller top priority *alone* hung the target in both attempts (2 of 2): the AI pool starved the
 network and disk drivers. **Priority plus one KEEL contract** kept the pole up in **3 of 3 runs**. The controller missed 4–7 of about
 8,000 deadlines (under 0.1 %), the safety monitor missed 0.8–1.1 %, and the AI still delivered 8,530–8,938 frames/s,
 about the same as the 8,602 it got under native sporadic budgets, which let the pole fall at 9.7 s. keeld used
@@ -160,7 +160,7 @@ is exactly right for 2 threads, 6 ms / 10 ms per thread. KEEL gets one contract 
 
 - **Priority and KEEL are complementary.** Priority decides *who goes first*. The contract decides *how much
   the AI may take*, however many threads it has. With the controller above the AI, the contract is what keeps the
-  monitor, the network stack and the disk alive. Without the contract (`control-first`), the target hung every time.
+  monitor, the network stack and the disk alive. Without the contract (`control-first`), the target hung in both attempts. keeld was running in observe mode, and its blocked telemetry may have contributed.
 - **The workload bound holds as the pool grows.** Under KEEL the AI's CPU stayed between 77 % and 83 % from 3 to
   9 threads. keeld re-divided the budget from 4.0 ms to 1.33 ms per thread. Under native sporadic, every new thread
   brought its own 6 ms (R5 below).
@@ -176,7 +176,7 @@ is exactly right for 2 threads, 6 ms / 10 ms per thread. KEEL gets one contract 
   enforces well on this VM.
 - **The uncapped baselines took the target down.** With 8 FIFO-40 threads on both CPUs, the target stopped
   answering, even on a priority-62 management sshd: QNX's network and disk drivers' interrupt threads run below 40.
-  Three attempts at `control-first` and `priority` produced no data.
+  `control-first` hung the target in 2 of 2 attempts and produced no data. `priority` was never reached: earlier runs in the same sequence hung first.
 - **keeld's cost:** 0.17–0.21 % of the machine. **Enforcement delay**, from a new thread's `create` to keeld's
   `SchedSet` on it: median 5.9–12.8 ms, maximum 17.5–19.7 ms, within the 20 ms discovery period.
 
