@@ -18,6 +18,12 @@ AI runtimes are thread pools that grow, while QNX 8.0's controls work per thread
 - A budget sized correctly for a 2-thread pool becomes 4× that budget once the pool has grown to
   8 threads, and the control loop underneath starves.
 
+Priority is the usual answer, and it protects exactly one task: the one at the top. A robot has more than
+one deadline. Our safety monitor runs at priority 20, below the AI, so even with the controller placed first,
+the monitor is the one that starves. Several entries here point at the same gap; *Balance Bot* lists
+"adaptive partitioning: give the AI a guaranteed CPU budget" as its next step. KEEL is that layer, built only
+from QNX 8.0 primitives.
+
 We wanted the robot's computation to have the same property as its mechanics: a load limit that
 holds no matter what is added on top.
 
@@ -34,6 +40,14 @@ unmodified processes.
   them as `SCHED_SPORADIC` budgets. New threads are absorbed and the total stays constant.
 - **Observe.** Every 250 ms, KEEL measures each workload's CPU share from per-process CPU clocks.
   A starved reserve names the workload that took its CPU. `cat /dev/keel` shows the live table.
+
+It ships as a product, not just a demo:
+- `keel-run perception ./detector …` starts an **unmodified** program under a contract (it attaches its own
+  pid, then `exec`s), and `echo "attach perception <pid>"` adopts one that is already running.
+- `tools/keel-admit` checks a contract file on the development host. It compiles keeld's own source, so the
+  parser, admission test and budget split are the code that runs on QNX. It exits 1 on a refusal, so a
+  contract change that would starve a reserve can fail CI.
+- `/dev/keel` is root-only (0600), or one group with `-g`, because it changes other processes' scheduling.
 
 The demo is a cart-pole balanced at 200 Hz by an LQR controller on QNX, with an AI perception pool
 growing from 2 to 8 threads beside it. The same binaries, seed and workloads run under four
@@ -52,6 +66,10 @@ arrangements: control-first, priority, native-sporadic and KEEL.
   not the network stack.
 - **Tooling:**
   - `experiment/keelprobe.c` is a feasibility probe (hogs, growing pools, CPU-share meter).
+  - `experiment/infer.c` is a second governed workload: a dense neural-network pool doing real
+    matrix work per frame, with no KEEL code in it (`WORKLOAD=infer`).
+  - `host/ui/compare.html` replays two recorded runs side by side on one `CLOCK_MONOTONIC`-aligned timeline.
+  - `tools/target.sh probe | matrix` runs the whole experiment unattended and fetches the raw files.
   - `host/plant.mjs` and `host/ui` form the engineering workstation.
   - `tests/` holds Linux unit tests of keeld's logic against stand-in QNX headers.
 - Built with `qcc -Vgcc_ntox86_64` from QNX SDP 8.0 and run on QEMU x86_64 created by `mkqnximage`.
@@ -84,8 +102,10 @@ condition.
   sporadic budgets can be set on another process, whether new threads inherit them, and whether
   native sporadic scheduling already holds a group budget. The decision rules were written before
   any run.
-- Making the comparison fair: identical binaries, seed and initial tilt, and a native-sporadic
-  baseline configured correctly for its starting pool rather than set up to fail.
+- Making the comparison fair: identical binaries, seed and initial tilt; keeld runs in every condition
+  (observe mode outside KEEL), so measurement overhead is identical; and the native-sporadic budget is
+  derived from the target's CPU count so that, at 2 threads, native and KEEL give each thread exactly the
+  same budget (6 ms / 10 ms on 2 vCPUs). They diverge only because the pool grows.
 - Keeping the network stack out of the control path, so a result can't come from `io-sock`.
 
 ## Accomplishments that we're proud of
@@ -117,6 +137,11 @@ condition.
   and telemetry shows it.
 - **Work done by servers such as `io-sock` on a client's behalf is not billed to that client.**
 - **The plant is simulated.** The controller, its scheduling and its timing are real QNX.
+- **Release** restores threads to `SCHED_FIFO` at the contract priority, not their original policy; at most
+  64 threads per workload are governed.
+- **Unverified until the first QNX run:** `/proc/<pid>/ctl` for `DCMD_PROC_TIDSTATUS`, whether
+  `procfs_status.priority` is base or boosted, `SchedSet` on other processes needing only root,
+  `sched_ss_max_repl = 8`, `ClockId(pid, 0)`, and `resmgr_msgget` beyond `msg_max_size`.
 
 ## What's next
 
@@ -131,3 +156,4 @@ condition.
 - Repository: `[[repo URL]]`
 - Video: `[[YouTube URL]]`
 - Codelab: [docs/CODELAB.md](CODELAB.md)
+- Architecture: [docs/ARCHITECTURE.md](ARCHITECTURE.md)

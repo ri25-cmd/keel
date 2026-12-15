@@ -13,6 +13,23 @@
 - How to measure a process's CPU share with `ClockId()`.
 - How to write a workload contract to `/dev/keel` and watch admission control reject one that does not fit.
 
+## 0. Check a contract before you have a target
+
+`keel-admit` compiles `qnx/keeld.c` itself, so it runs keeld's real parser, admission test and budget split on
+your host. This output is real (configuration arithmetic, not a QNX measurement):
+
+```sh
+tools/keel-admit -c 2 examples/robot.conf        # exit 0: every contract admitted
+tools/keel-admit -c 4 examples/overcommit.conf   # exit 1: the 'mapping' contract is refused
+```
+
+```text
+  6  REJECTED  contract name=mapping    role=ai      prio=45 low=5 limit=50% period=10ms
+           REJECTED mapping: reserve 'control' at prio 30: control 0.20 + perception 2.40 + mapping 2.00 = 4.60 CPU > 0.90 x 4 CPU
+```
+
+Put it in CI: a contract change that would starve a reserve fails the build.
+
 ## 1. Build and deploy
 
 On the host (WSL/Ubuntu or Linux):
@@ -20,7 +37,7 @@ On the host (WSL/Ubuntu or Linux):
 ```sh
 source ~/qnx800/qnxsdp-env.sh
 tools/target.sh image      # boots a headless QEMU target in ~/keel-vm
-tools/target.sh build      # qcc -Vgcc_ntox86_64: keeld, keel_ctl, keel_plant, keelprobe
+tools/target.sh build      # qcc -Vgcc_ntox86_64: keeld, keel_ctl, keel_plant, keelprobe, infer
 tools/target.sh deploy     # copies everything to /tmp/keel on the target
 tools/target.sh ssh
 ```
@@ -71,7 +88,7 @@ Read the code in `experiment/keelprobe.c` (`for_each_thread`, `cap_one`).
 
 ## 4. Make it a contract: keeld and /dev/keel
 
-`keeld` repeats step 3 every 20 ms for each workload under contract. It divides one **workload** budget across
+`keeld` (run as root: `/dev/keel` is 0600) repeats step 3 every 20 ms for each workload under contract. It divides one **workload** budget across
 however many threads the workload has at that moment. Start it and declare three workloads:
 
 ```sh
@@ -90,11 +107,27 @@ PLACEHOLDER: perception   ai       prio 40  threads  <n>  cpu  <x>%  ok
 PLACEHOLDER:     pid <p> tid <t> SPORADIC 40 budget <us> us
 ```
 
-As the pool grows from 2 to 8 threads, each thread's budget shrinks and the total stays constant. With 1 CPU and a
-60% limit, the total is 6 ms per 10 ms: 3 ms each at 2 threads and 750 µs each at 8. This division is tested on
+As the pool grows from 2 to 8 threads, each thread's budget shrinks and the total stays constant. With 2 CPUs and a
+60% limit, the total is 12 ms per 10 ms: 6 ms each at 2 threads and 1.5 ms each at 8. This division is tested on
 Linux by `tests/run.sh`. Whether the kernel holds it is what step 2's measurement checks.
 
-## 5. Admission control
+## 5. Your own program, unmodified
+
+`keel-run` attaches its own pid to a contract and then `exec`s your program, which keeps that pid. The program is
+under contract from its first instruction; every thread it creates later is absorbed within 20 ms.
+
+```sh
+./keel-run perception ./infer 2 8 3000 40 > infer.txt &    # a real dense-NN pool that has no KEEL code in it
+cat /dev/keel
+```
+
+`infer` prints `work,<mono_ns>,<threads>,<frames>` once a second: useful throughput under the contract.
+
+```text
+PLACEHOLDER: work,<mono_ns>,<threads>,<frames in the last second>
+```
+
+## 6. Admission control
 
 Ask for more than fits:
 
@@ -105,13 +138,13 @@ cat /dev/keel | tail -1
 ```
 
 ```text
-REJECTED perception: reserve 'control' at prio 30: control 0.20 + perception 0.80 = 1.00 CPU > 0.90 x 1 CPU
+REJECTED perception: reserve 'monitor' at prio 20: control 0.20 + monitor 0.10 + perception 1.60 = 1.90 CPU > 0.90 x 2 CPU
 ```
 
-This rejection line is produced by keeld's admission logic. The unit tests reproduce it exactly on Linux. On a
-target it prints the CPU count of that target. The old 60% contract stays in force.
+This rejection line is produced by keeld's admission logic, shown here for 2 CPUs; `keel-admit -c 2` prints the same
+line on the host. On a target it uses that target's CPU count. The old 60% contract stays in force.
 
-## 6. What this does not give you
+## 7. What this does not give you
 
 Admission is a utilisation test with a margin, not a schedulability proof. `/proc` is a debugging interface. A new
 thread runs on its inherited parameters for up to 20 ms before it is absorbed. Per-thread budgets are floored at
