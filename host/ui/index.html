@@ -28,6 +28,8 @@ header { display: grid; grid-template-columns: 340px 1fr 420px; align-items: cen
 .cond .name em { font-style: normal; color: var(--ink3); margin-right: 10px; font-family: var(--mono); font-size: 13px; }
 .target { justify-self: end; text-align: right; font: 11px/1.7 var(--mono); color: var(--ink2); }
 .target b { color: var(--ink); font-weight: 400; }
+nav a { font: 500 10.5px var(--mono); letter-spacing: .14em; color: var(--ink2); text-decoration: none; border: 1px solid var(--line2); padding: 6px 9px; margin-left: 6px; }
+nav a.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) 500px; min-height: 0; }
 .stage { position: relative; border-right: 1px solid var(--line); }
@@ -84,7 +86,7 @@ footer { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px s
 <header>
   <div class="brand"><b>KEEL</b><span>Intelligence without interference.</span></div>
   <div class="cond"><div class="cap">Condition under test</div><div class="name" id="cond">—</div></div>
-  <div class="target" id="target">no target</div>
+  <div style="justify-self:end;display:flex;align-items:center;gap:22px"><div class="target" id="target">no target</div><nav><a class="on" href="/">LIVE</a><a href="/compare.html">REPLAY</a></nav></div>
 </header>
 <div class="banner" id="banner"></div>
 

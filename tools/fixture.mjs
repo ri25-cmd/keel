@@ -52,7 +52,7 @@ function run(cond, starve) {
         { name: 'perception', role: 'ai', cpu: ai, threads: n, policy: keel || cond === 'native-sporadic' ? 'SPORADIC' : 'FIFO', tids: keel && n ? [{ budgetUs: Math.min(9500, Math.round(12000 / n)) }] : [], contract: { share: 0.6 } }],
       contracts: [{ name: 'perception', status: !keel && ai > 0.6 ? 'violated' : 'ok', reason: 'FIXTURE' }] }));
   }
-  for (let sec = 1; sec <= secs; sec++) { const miss = !keel && threadsAt(sec) >= 6 ? 60 : 0; mon.push(`${sec},${50 - miss / 2},${miss / 2},${miss.toFixed(1)},0,0`); }
+  for (let sec = 1; sec <= secs; sec++) { const miss = !keel && threadsAt(sec) >= (cond === 'control-first' ? 2 : 6) ? (cond === 'control-first' ? 100 : 60) : 0; mon.push(`${sec},${50 - miss / 2},${miss / 2},${miss.toFixed(1)},0,0`); }
   fs.writeFileSync(`${base}.config.txt`, `FIXTURE=1
 NCPU=2
 BUDGET_US=6000
@@ -65,3 +65,4 @@ PERIOD_US=10000
 }
 run('native-sporadic', (t) => (t < 15 ? 0 : t < 18 ? 0.6 : 0.97));
 run('keel', () => 0);
+run('control-first', () => 0);

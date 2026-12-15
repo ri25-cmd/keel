@@ -27,6 +27,8 @@ header { display: grid; grid-template-columns: 300px 1fr 380px; align-items: cen
 .claim .t { font: 400 18px/1 var(--sans); }
 .target { justify-self: end; text-align: right; font: 11px/1.7 var(--mono); color: var(--ink2); }
 .target b { color: var(--ink); font-weight: 400; }
+nav a { font: 500 10.5px var(--mono); letter-spacing: .14em; color: var(--ink2); text-decoration: none; border: 1px solid var(--line2); padding: 6px 9px; margin-left: 6px; }
+nav a.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
 .fixture { background: var(--amber); color: var(--bg); font: 500 12px var(--mono); letter-spacing: .06em; padding: 0 36px; height: 0; overflow: hidden; }
 .fixture.show { padding: 9px 36px; height: auto; }   /* stays in the grid either way */
 
@@ -38,6 +40,8 @@ main { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
 .ph .n { font: 500 15px var(--sans); }
 .ph .d { font: 11px var(--mono); color: var(--ink3); margin-top: 6px; }
 .chip { font: 500 11px/1 var(--mono); letter-spacing: .14em; padding: 7px 10px; border: 1px solid var(--line2); color: var(--ink3); }
+.chips { display: flex; gap: 8px; }
+.chip:empty { display: none; }
 .chip.held { color: var(--green); border-color: rgba(127,195,158,.4); }
 .chip.fell { color: var(--bg); background: var(--amber); border-color: var(--amber); }
 .stage { position: relative; min-height: 0; }
@@ -50,10 +54,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .st.bad .v { color: var(--amber); }
 .lanes { position: relative; border-top: 1px solid var(--line); }
 
-footer { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 24px; padding: 0 36px; border-top: 1px solid var(--line); }
+footer { display: grid; grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: 24px; padding: 0 36px; border-top: 1px solid var(--line); }
+.vs { display: flex; align-items: center; gap: 6px; }
+.vs .cap { margin-right: 6px; }
 button { font: 500 11px/1 var(--mono); letter-spacing: .14em; color: var(--ink); background: none; border: 1px solid var(--line2); padding: 10px 14px; cursor: pointer; }
 button:hover { border-color: var(--ink3); }
 button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button:disabled { opacity: .3; cursor: default; }
 .clock { font: 400 22px/1 var(--sans); font-variant-numeric: tabular-nums; min-width: 120px; }
 .clock small { font: 11px var(--mono); color: var(--ink3); }
 .scrub { position: relative; height: 44px; cursor: pointer; }
@@ -64,7 +71,7 @@ button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); 
 <header>
   <div class="brand"><b>KEEL</b><span>Intelligence without interference.</span></div>
   <div class="claim"><div class="cap">One experiment · two schedulers</div><div class="t">Same binaries, seed and AI workload. Only the scheduling differs.</div></div>
-  <div class="target" id="target">—</div>
+  <div style="justify-self:end;display:flex;align-items:center;gap:22px"><div class="target" id="target">—</div><nav><a href="/">LIVE</a><a class="on" href="/compare.html">REPLAY</a></nav></div>
 </header>
 <div class="fixture" id="fixture">UI TEST FIXTURE: synthetic data from tools/fixture.mjs, not a measurement. Real runs come from tools/target.sh fetch.</div>
 <main>
@@ -75,6 +82,7 @@ button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); 
   <button id="play">PAUSE</button>
   <div class="clock" id="clock">0.0 <small>s</small></div>
   <div class="scrub"><canvas id="scrub"></canvas></div>
+  <div class="vs"><span class="cap">A =</span><button data-c="control-first">CONTROL FIRST</button><button data-c="native-sporadic">PER-THREAD BUDGET</button><button data-c="priority">AI FIRST</button></div>
   <div class="speeds"><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
 </footer>
 <script>
@@ -109,6 +117,7 @@ async function load() {
     const runs = await (await fetch('/api/results')).json();
     const latest = (c) => runs.filter((r) => r.condition === c).at(-1)?.id;
     a = a ?? latest(q.get('ca') ?? 'native-sporadic'); b = b ?? latest(q.get('cb') ?? 'keel');
+    document.querySelectorAll('.vs button').forEach((x) => { x.classList.toggle('on', x.dataset.c === (q.get('ca') ?? 'native-sporadic')); x.disabled = !latest(x.dataset.c); });
   }
   for (const [k, id] of [['a', a], ['b', b]]) {
     if (!id) continue;
@@ -122,7 +131,7 @@ async function load() {
   $('target').innerHTML = `${host ? `<b>${esc(host.os)}</b> · ${esc(host.arch)} · ${host.cpus} CPU` : 'target —'}<br>seed ${P.a.summary.seed} / ${P.b.summary.seed} · ${T_END.toFixed(0)} s per run`;
   for (const [k, el] of [['a', $('A')], ['b', $('B')]]) {
     const r = P[k], [name, desc] = LABEL[r.summary.condition] ?? [r.summary.condition, ''];
-    el.innerHTML = `<div class="ph"><div><span class="k">${k.toUpperCase()}</span><span class="n">${esc(name)}</span><div class="d" title="run ${esc(r.id)}">${esc(desc)}</div></div><div class="chip" data-chip></div></div>
+    el.innerHTML = `<div class="ph"><div><span class="k">${k.toUpperCase()}</span><span class="n">${esc(name)}</span><div class="d" title="run ${esc(r.id)}">${esc(desc)}</div></div><div class="chips"><div class="chip" data-mon></div><div class="chip" data-chip></div></div></div>
       <div class="stage"><canvas data-stage></canvas></div>
       <div class="stats">
         <div class="st" data-s="rate"><div class="v">—</div><div class="k">controller commands / s<br>200 required</div></div>
@@ -211,7 +220,7 @@ function drawPool(ctx, r, t, W) {
   ctx.font = "300 34px 'IBM Plex Sans', sans-serif"; ctx.fillStyle = over ? C.amber : C.ink; ctx.textAlign = 'left'; ctx.fillText(b.ceiling.toFixed(2), gx, gy + 76);
   const nw = ctx.measureText(b.ceiling.toFixed(2)).width;
   txt(ctx, `CPU of ${b.cpus}`, gx + nw + 8, gy + 76, C.ink3, 'left', 10.5);
-  txt(ctx, over ? 'OVER CONTRACT' : b.budgeted ? 'WITHIN CONTRACT' : '', gx, gy + 96, over ? C.amber : C.green, 'left', 10, 500);
+  txt(ctx, !b.budgeted ? 'NO CEILING · MAY TAKE EVERY CPU' : over ? 'OVER CONTRACT' : 'WITHIN CONTRACT', gx, gy + 96, over || !b.budgeted ? C.amber : C.green, 'left', 10, 500);
 }
 
 function drawLanes(cv, r, t) {
@@ -256,6 +265,8 @@ function updatePane(el, r, t) {
   const w = at(r.windows, t), ai = w?.groups.find((g) => g.role === 'ai');
   setStat(el, 'ai', ai ? `${(ai.cpu * 100).toFixed(0)}<small>%</small>` : null, ai && ai.cpu > 0.62);
   const wk = at(r.work, t); setStat(el, 'work', wk ? (wk.units / 1e6).toFixed(2) : null);
+  const mc = el.querySelector('[data-mon]'), starved = mon && mon.missPct > 0;
+  mc.className = `chip ${starved ? 'fell' : ''}`; mc.textContent = starved ? 'SAFETY MONITOR MISSING DEADLINES' : '';
   const chip = el.querySelector('[data-chip]'), lost = r.summary.balanceLost && t >= r.summary.lostAtS, done = t >= r.summary.seconds - 0.05;
   chip.className = `chip ${lost ? 'fell' : done ? 'held' : ''}`;
   chip.textContent = lost ? `FELL AT ${r.summary.lostAtS.toFixed(1)} S` : done ? `HELD ${r.summary.seconds.toFixed(0)} S` : 'BALANCING';
@@ -288,6 +299,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+document.querySelectorAll('.vs button').forEach((x) => { x.onclick = () => { const q = new URLSearchParams(location.search); q.set('ca', x.dataset.c); q.delete('a'); location.search = q; }; });
 $('play').onclick = () => { if (play.t >= T_END) play.t = 0; play.on = !play.on; $('play').textContent = play.on ? 'PAUSE' : 'PLAY'; };
 document.querySelectorAll('[data-s]').forEach((b) => { if (b.tagName === 'BUTTON') b.onclick = () => { play.speed = Number(b.dataset.s); document.querySelectorAll('.speeds button').forEach((x) => x.classList.toggle('on', x === b)); }; });
 $('scrub').parentElement.onpointerdown = (e) => { const r = e.currentTarget.getBoundingClientRect(); play.t = Math.max(0, Math.min(T_END, (e.clientX - r.left) / r.width * T_END)); };
