@@ -24,7 +24,9 @@ SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLeve
 case "${1:-}" in
   image)
     mkdir -p "$VM" && cd "$VM"
-    mkqnximage --type=qemu --arch=x86_64 --run=-h
+    # 2 vCPUs: the fair-baseline arithmetic in run-condition.sh is derived from NCPU, and the
+    # experiment is specified on 2 (docs/ARCHITECTURE.md). KEEL_IMAGE_OPTS adds mkqnximage options.
+    mkqnximage --type=qemu --arch=x86_64 ${KEEL_IMAGE_OPTS:-} --run=-h
     echo "target ip: $(mkqnximage --getip)"
     ;;
   build)
@@ -51,7 +53,7 @@ case "${1:-}" in
     ;;
   run)
     shift; IP=$(ip_of_target)
-    ssh "${SSH_OPTS[@]}" root@"$IP" /tmp/keel/run-condition.sh "$1" "$("$0" hostip)" "${2:-40}" "${3:-7}"
+    ssh "${SSH_OPTS[@]}" root@"$IP" WORKLOAD="${WORKLOAD:-spin}" /tmp/keel/run-condition.sh "$1" "$("$0" hostip)" "${2:-40}" "${3:-7}"
     ;;
   probe)
     ssh "${SSH_OPTS[@]}" root@"$(ip_of_target)" /tmp/keel/probe.sh; "$0" fetch ;;
@@ -61,6 +63,7 @@ case "${1:-}" in
       for c in control-first priority native-sporadic keel; do echo "== $c seed $seed"; "$0" run "$c" "$SECS" "$seed"; done
     done
     "$0" fetch ;;
+  ip) ip_of_target ;;
   ssh) exec ssh "${SSH_OPTS[@]}" root@"$(ip_of_target)" ;;
   hostip)
     # The host address on the target's subnet: the local address the kernel would use to reach it.
