@@ -35,12 +35,12 @@ Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · QNX APIs by file a
 
 | Look at | What it shows |
 |---|---|
-| [results/SUMMARY.md](results/SUMMARY.md) | Every QNX 8.0 run, failures included, generated from [results/raw](results/raw) by  |
+| [results/SUMMARY.md](results/SUMMARY.md) | Every QNX 8.0 run, failures included, generated from [results/raw](results/raw) by `tools/summarize.mjs` |
 | [results/raw/probe-20261215T155126.txt](results/raw/probe-20261215T155126.txt) | R5, the premise: a native sporadic pool sized for 2 threads drives another task to 0.0 % from its 4th thread |
 | [results/video/keel.mp4](results/video/keel.mp4) | 2:38 narrated video; the replay is drawn frame by frame from the target's logs |
-| [qnx/keeld.c](qnx/keeld.c) | The daemon:  (/dev/keel), , , . Map: [docs/QNX_APIS.md](docs/QNX_APIS.md) |
-| [results/admit/overcommit.txt](results/admit/overcommit.txt) |  refusing a contract set that does not fit, with the arithmetic |
-| [results/build.log](results/build.log) | The  build for QNX 8.0 x86_64 |
+| [qnx/keeld.c](qnx/keeld.c) | The daemon: `resmgr_attach` (/dev/keel), `DCMD_PROC_TIDSTATUS`, `SchedSet(SCHED_SPORADIC)`, `ClockId`. Map: [docs/QNX_APIS.md](docs/QNX_APIS.md) |
+| [results/admit/overcommit.txt](results/admit/overcommit.txt) | `keel-admit` refusing a contract set that does not fit, with the arithmetic |
+| [results/build.log](results/build.log) | The `qcc` build for QNX 8.0 x86_64 |
 | [docs/CODELAB.md](docs/CODELAB.md) | 30-minute tutorial with real target output |
 
 ## What is in the box
