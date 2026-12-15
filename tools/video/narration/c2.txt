@@ -1,0 +1,1 @@
+We measured it on QNX 8. A sporadic budget sized correctly for two threads stops protecting anything at the fourth thread. The other task's share drops to zero.

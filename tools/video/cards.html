@@ -14,8 +14,8 @@
   pre { font:400 22px/1.5 "IBM Plex Mono",Consolas,monospace; color:#d8d3ca; background:#0c0c0c; border:1px solid var(--line); padding:28px 34px; margin-top:30px; white-space:pre; }
   td em { font-style:normal; color:var(--amber); }
   pre b { color:var(--amber); font-weight:500; } pre i { color:var(--green); font-style:normal; }
-  table { border-collapse:collapse; margin-top:34px; font:400 26px/1.3 "IBM Plex Mono",Consolas,monospace; }
-  td, th { padding:16px 34px 16px 0; text-align:left; border-bottom:1px solid var(--line); }
+  table { border-collapse:collapse; margin-top:34px; font:400 23px/1.3 "IBM Plex Mono",Consolas,monospace; }
+  td, th { padding:14px 28px 14px 0; text-align:left; border-bottom:1px solid var(--line); }
   th { font-size:18px; color:var(--dim); letter-spacing:.12em; text-transform:uppercase; font-weight:500; }
   .foot { position:absolute; left:160px; bottom:70px; font:400 19px/1 "IBM Plex Mono",Consolas,monospace; color:var(--dim); letter-spacing:.06em; }
   .logo { font:600 26px/1 "IBM Plex Mono",Consolas,monospace; letter-spacing:.5em; }
@@ -48,15 +48,15 @@
 <section class="card" id="c4">
   <div class="k">Results · QNX 8.0 · 2 CPUs · results/SUMMARY.md</div>
   <table>
-    <tr><th></th><th>native sporadic</th><th>KEEL</th></tr>
-    <tr><td>pole</td><td><em>fell at 9.7 s</em></td><td class="g">held, 2 / 2 runs</td></tr>
-    <tr><td>controller</td><td><em>no CPU for 31 s</em></td><td>~120 commands/s, 31 % of deadlines missed</td></tr>
-    <tr><td>safety monitor deadlines missed</td><td><em>91.9 %</em></td><td class="g">1.7 % / 3.2 %</td></tr>
-    <tr><td>AI CPU, as threads grow 3 → 9</td><td>escapes the budget</td><td class="g">flat, 77 – 83 % (60 % + idle)</td></tr>
-    <tr><td>NN throughput</td><td>8,602 frames/s</td><td>6,653 frames/s</td></tr>
-    <tr><td>keeld overhead · enforcement delay</td><td></td><td>0.2 % · median 6 – 13 ms</td></tr>
+    <tr><th></th><th>native sporadic</th><th>KEEL</th><th>KEEL + controller at prio 50</th></tr>
+    <tr><td>pole</td><td><em>fell at 9.7 s</em></td><td class="g">held, 2 / 2 runs</td><td class="g">held</td></tr>
+    <tr><td>controller</td><td><em>no CPU for 31 s</em></td><td>31 % missed</td><td class="g">4 / 8,006 missed · 10 ms gap</td></tr>
+    <tr><td>safety monitor deadlines missed</td><td><em>91.9 %</em></td><td class="g">1.7 % / 3.2 %</td><td class="g">1.0 %</td></tr>
+    <tr><td>AI CPU, as threads grow 3 → 9</td><td>escapes</td><td class="g">flat, 77 – 83 %</td><td class="g">flat, 81 %</td></tr>
+    <tr><td>NN throughput</td><td>8,602 frames/s</td><td>6,653 frames/s</td><td class="g">8,938 frames/s</td></tr>
+    <tr><td>keeld CPU · enforce delay</td><td></td><td>0.2 % · 6–13 ms</td><td>0.10 % · median 10 ms</td></tr>
   </table>
-  <p style="font-size:24px">Uncapped priority baselines took the VM down in all 3 attempts (network and disk starved): no data. A 2 ms contract period made things worse. Both are listed, not hidden.</p>
+  <p style="font-size:24px">Controller at prio 50 <em>without</em> KEEL: the target hung in 3 / 3 attempts (network and disk starved). Priority picks who goes first; the contract bounds how much the AI takes. A 2 ms period did worse: listed, not hidden.</p>
 </section>
 
 <section class="card" id="c5">

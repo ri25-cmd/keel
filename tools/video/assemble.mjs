@@ -4,7 +4,7 @@
 //   node tools/video/assemble.mjs [--replay results/video/replay-qnx.mp4] [--out results/video/keel.mp4]
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import ffmpeg from 'ffmpeg-static';
@@ -21,9 +21,19 @@ const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/b
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true });
 const page = await browser.newPage();
 await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
-const segs = [];
-for (const [c, secs] of plan) {
-  if (c === 'replay') { segs.push(replay); continue; }
+// Narration (tools/video/narration/<seg>.wav, from <seg>.txt via tts.ps1): a card lasts as long as its line.
+const NARR = path.join(HERE, 'narration');
+const dur = (f) => { const m = spawnSync(ffmpeg, ['-i', f]).stderr.toString().match(/Duration: (\d+):(\d+):([\d.]+)/); return m ? m[1] * 3600 + m[2] * 60 + Number(m[3]) : 0; };
+const segs = [], audio = [];
+const voice = (name, secs) => {
+  const wav = path.join(NARR, name + '.wav'), a = path.join(tmp, name + '.m4a');
+  const args = fs.existsSync(wav) ? ['-y', '-i', wav, '-af', 'adelay=400|400,apad', '-t', String(secs)] : ['-y', '-f', 'lavfi', '-i', 'anullsrc=r=22050:cl=mono', '-t', String(secs)];
+  execFileSync(ffmpeg, [...args, '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '160k', a], { stdio: 'ignore' }); audio.push(a);
+};
+for (let [c, secs] of plan) {
+  if (c === 'replay') { segs.push(replay); voice('replay', dur(replay)); continue; }
+  const n = path.join(NARR, `c${c}.wav`); if (fs.existsSync(n)) secs = Math.max(secs, Math.ceil(dur(n) + 1.2));
+  voice(`c${c}`, secs);
   await page.goto(pathToFileURL(path.join(HERE, 'cards.html')).href + `?c=${c}`);
   const png = path.join(tmp, `card${c}.png`); await page.screenshot({ path: png });
   const mp4 = path.join(tmp, `card${c}.mp4`);
@@ -33,5 +43,8 @@ for (const [c, secs] of plan) {
 await browser.close();
 const list = path.join(tmp, 'list.txt');
 fs.writeFileSync(list, segs.map((s) => `file '${s.replace(/\\/g, '/')}'`).join('\n'));
-execFileSync(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-r', '30', '-movflags', '+faststart', out], { stdio: 'ignore' });
+const alist = path.join(tmp, 'alist.txt');
+fs.writeFileSync(alist, audio.map((s) => `file '${s.replace(/\\/g, '/')}'`).join('\n'));
+execFileSync(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-f', 'concat', '-safe', '0', '-i', alist,
+  '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-r', '30', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out], { stdio: 'ignore' });
 console.log(out);

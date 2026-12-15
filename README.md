@@ -17,7 +17,13 @@ received. Programs under contract are not modified, recompiled or relinked.
 > by `tools/summarize.mjs` into [results/SUMMARY.md](results/SUMMARY.md). Runs that failed are listed there too.
 > This is a hackathon-scale evidence set: 1 to 2 runs per condition, on a VM rather than hardware.
 
-Video (2:06): [results/video/keel.mp4](results/video/keel.mp4) · Screenshot: [docs/screenshots/compare-qnx.png](docs/screenshots/compare-qnx.png)
+**Headline result (QNX 8.0, 2 CPUs, the same neural-network pool growing from 2 to 8 threads):**
+giving the controller top priority *alone* hung the target in 3 attempts out of 3: the AI pool starved the
+network and disk drivers. **Priority plus one KEEL contract** kept the pole up. The controller missed 4 of 8,006
+deadlines (0.05 %), the safety monitor missed 1.0 %, and the AI still delivered 8,938 frames/s, against 8,602 under
+native sporadic budgets, which let the pole fall at 9.7 s. keeld used 0.10 % of the CPU.
+
+Video (2:35, narrated): [results/video/keel.mp4](results/video/keel.mp4) · Screenshot: [docs/screenshots/compare-qnx.png](docs/screenshots/compare-qnx.png)
 
 ![KEEL replay of the QNX runs](docs/screenshots/compare-qnx.png)
 
@@ -135,9 +141,13 @@ is exactly right for 2 threads, 6 ms / 10 ms per thread. KEEL gets one contract 
 |---|---|---|---|---|---|---|
 | **native-sporadic** | **fell at 9.7 s** | **31.0 s** (the controller got no CPU) | **91.9 %** | 82 % | 8,602 | [native-sporadic-20261215T162009-s1](results/raw) |
 | **keel** | held, max tilt 2.1° | 54 ms | **1.7 %** | 81 % | 6,653 | [keel-20261215T155452-s1](results/raw) |
+| **keel + controller at prio 50** | held, max tilt 2.1° | **10 ms** (4 of 8,006 deadlines missed) | **1.0 %** | 81 % | **8,938** | [keel-20261215T172202-s1](results/raw) |
 | **keel** (repeat) | held, max tilt 2.1° | (not recorded) | **3.2 %** | 80 % | 5,911 | [keel-20261215T160623-s1](results/raw) |
 | control-first, priority | did not complete | | | | | see below |
 
+- **Priority and KEEL are complementary.** Priority decides *who goes first*. The contract decides *how much
+  the AI may take*, however many threads it has. With the controller above the AI, the contract is what keeps the
+  monitor, the network stack and the disk alive. Without the contract (`control-first`), the target hung every time.
 - **The workload bound holds as the pool grows.** Under KEEL the AI's CPU stayed between 77 % and 83 % from 3 to
   9 threads. keeld re-divided the budget from 4.0 ms to 1.33 ms per thread. Under native sporadic, every new thread
   brought its own 6 ms (R5 below).

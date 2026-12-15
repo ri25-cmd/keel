@@ -34,7 +34,7 @@ BIN=${BIN:-/tmp/keel}; DEST=$BIN/results; mkdir -p "$DEST"
 # prio 40, the disk driver's interrupt thread does not run, and a writer to /tmp blocks
 # (measured: 87 s in R5). The run is copied to $DEST after the AI is stopped.
 OUT=/dev/shmem/keel-run; rm -rf "$OUT"; mkdir -p "$OUT"
-CTL_PRIO=30; [ "$COND" = control-first ] && CTL_PRIO=50
+CTL_PRIO=${CTL_PRIO:-30}; [ "$COND" = control-first ] && CTL_PRIO=50   # CTL_PRIO=50 with keel: priority plus a contract
 AI_PRIO=40; MON_PRIO=20; LIMIT=60; PERIOD_US=${PERIOD_US:-10000}   # contract period (2 ms measured worse on QEMU: results/raw/keel-20261215T160827-s1)
 case ${WORKLOAD:-spin} in
   infer) POOL="$BIN/infer" ;;

@@ -1,0 +1,1 @@
+One chip runs a balance controller, a safety monitor, and an AI model whose thread pool grows from two to eight threads. QNX 8 budgets threads. Not workloads.

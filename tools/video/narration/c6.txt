@@ -1,0 +1,1 @@
+It is native QNX: SchedSet with sporadic scheduling on another process's threads, proc-fs thread discovery, Clock-ID measurement, and a resource manager, built with q-c-c.

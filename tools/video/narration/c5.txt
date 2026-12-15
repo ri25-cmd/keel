@@ -1,0 +1,1 @@
+Any QNX developer can use it. Write contracts to slash dev slash keel. Launch an unmodified binary with keel-run. And check a configuration on the host with keel-admit, which refuses contracts that cannot fit, and shows the arithmetic.

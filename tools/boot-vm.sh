@@ -7,7 +7,7 @@
 # Runs in the foreground; console log: ~/keel-vm/output/console.log
 cd "${KEEL_VM:-$HOME/keel-vm}" || exit 1
 pkill -f "qemu-system-x86_64.*keel-vm" 2>/dev/null; sleep 1
-exec qemu-system-x86_64 -name keel-vm -enable-kvm -cpu host -smp 2 -m 2048 -nographic \
+exec qemu-system-x86_64 -name keel-vm -enable-kvm -cpu host -smp 2 -m ${KEEL_RAM:-1024} -nographic \
   -kernel output/ifs.bin -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 \
   -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:2223-:2200 -device virtio-net-pci,netdev=net0 \
   -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0 \

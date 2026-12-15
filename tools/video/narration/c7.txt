@@ -1,0 +1,1 @@
+Physical AI will run models whose thread counts change at runtime. KEEL gives QNX a contract per workload: admitted, enforced, and measured. Open source, on GitHub.
