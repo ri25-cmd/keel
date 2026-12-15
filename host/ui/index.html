@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KEEL — workload CPU contracts for QNX 8.0</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #121314; --raise: #17181a; --line: #25272a; --line2: #34373b;
+  --ink: #ebe6db; --ink2: #9f9b93; --ink3: #64615c;
+  --amber: #e5a03c; --green: #7fc39e;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+body { display: grid; grid-template-rows: 72px minmax(0, 1fr) 268px; min-height: 760px; overflow: hidden; }
+.cap { font: 500 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); }
+
+header { display: grid; grid-template-columns: 340px 1fr 420px; align-items: center; padding: 0 36px; border-bottom: 1px solid var(--line); }
+.brand b { font-weight: 600; font-size: 17px; letter-spacing: .36em; }
+.brand span { display: block; font-size: 12px; color: var(--ink3); margin-top: 5px; letter-spacing: .01em; }
+.cond { justify-self: center; text-align: center; }
+.cond .cap { margin-bottom: 7px; }
+.cond .name { font: 400 19px/1 var(--sans); letter-spacing: .01em; }
+.cond .name em { font-style: normal; color: var(--ink3); margin-right: 10px; font-family: var(--mono); font-size: 13px; }
+.target { justify-self: end; text-align: right; font: 11px/1.7 var(--mono); color: var(--ink2); }
+.target b { color: var(--ink); font-weight: 400; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 500px; min-height: 0; }
+.stage { position: relative; border-right: 1px solid var(--line); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rail { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
+.rail > section { padding: 24px 32px; border-bottom: 1px solid var(--line); }
+.rail > section:last-child { border-bottom: 0; position: relative; padding: 0; }
+h2 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+h2 small { font: 10.5px var(--mono); color: var(--ink3); letter-spacing: .02em; }
+
+.readouts { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ro + .ro { border-left: 1px solid var(--line); padding-left: 18px; }
+.ro .v { font: 300 34px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.ro .k { font: 10.5px/1.4 var(--mono); color: var(--ink3); margin-top: 10px; }
+.ro.bad .v { color: var(--amber); }
+
+.wl { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); }
+.wl:first-of-type { border-top: 0; padding-top: 0; }
+.wl .n { font: 500 13.5px var(--sans); }
+.wl .n i { font-style: normal; font: 10.5px var(--mono); color: var(--ink3); margin-left: 10px; }
+.wl .st { font: 500 10px/1 var(--mono); letter-spacing: .14em; padding: 5px 8px; border: 1px solid var(--line2); color: var(--ink3); align-self: center; }
+.wl .st:empty { display: none; }
+.wl .st.ok { color: var(--green); border-color: rgba(127,195,158,.35); }
+.wl .st.starved, .wl .st.violated { color: var(--bg); background: var(--amber); border-color: var(--amber); }
+.wl .bar { grid-column: 1 / -1; position: relative; height: 6px; background: var(--line); }
+.wl .bar b { position: absolute; left: 0; top: 0; bottom: 0; }
+.wl .bar u { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--ink); }
+.wl .meta { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font: 10.5px var(--mono); color: var(--ink3); }
+.wl .meta .pct { color: var(--ink); font-size: 12px; }
+.threads { display: flex; gap: 3px; }
+.threads i { width: 9px; height: 9px; display: block; }
+.why { grid-column: 1 / -1; font: 10.5px/1.5 var(--mono); color: var(--amber); }
+.refused { font: 10.5px/1.6 var(--mono); color: var(--ink2); border-left: 2px solid var(--amber); padding: 2px 0 2px 12px; margin-top: 6px; }
+.refused b { color: var(--amber); font-weight: 500; letter-spacing: .1em; }
+.empty { font: 11.5px/1.7 var(--mono); color: var(--ink3); }
+
+footer { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+.run { padding: 22px 28px 20px; border-left: 1px solid var(--line); display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; }
+.run:first-child { border-left: 0; }
+.run.live { background: var(--raise); }
+.run .hd .cap em { font-style: normal; color: var(--ink2); margin-right: 8px; }
+.run .desc { font: 12.5px/1.45 var(--sans); color: var(--ink2); margin: 7px 0 10px; }
+.run .plot { position: relative; min-height: 70px; }
+.run .out { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+.run .verdict { font: 500 15px var(--sans); letter-spacing: .06em; }
+.run .verdict.held { color: var(--green); } .run .verdict.fell { color: var(--amber); } .run .verdict.none { color: var(--ink3); font-weight: 400; }
+.run .nums { font: 10.5px/1.5 var(--mono); color: var(--ink3); text-align: right; }
+
+.banner { position: fixed; top: 72px; left: 0; right: 0; padding: 9px 36px; background: var(--amber); color: var(--bg); font: 12px var(--mono); display: none; z-index: 3; }
+.banner.show { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>KEEL</b><span>Intelligence without interference.</span></div>
+  <div class="cond"><div class="cap">Condition under test</div><div class="name" id="cond">—</div></div>
+  <div class="target" id="target">no target</div>
+</header>
+<div class="banner" id="banner"></div>
+
+<main>
+  <div class="stage"><canvas id="stage"></canvas></div>
+  <div class="rail">
+    <section>
+      <h2><span class="cap">Balance controller</span><small id="ctlDesc"></small></h2>
+      <div class="readouts">
+        <div class="ro" id="rRate"><div class="v">—</div><div class="k">commands / s<br>of 200 required</div></div>
+        <div class="ro" id="rGap"><div class="v">—</div><div class="k">longest silence<br>ms, last 2 s</div></div>
+        <div class="ro" id="rMiss"><div class="v">—</div><div class="k">deadline misses<br>since start</div></div>
+      </div>
+    </section>
+    <section>
+      <h2><span class="cap">Workloads and contracts</span><small id="telDesc">share of the whole machine</small></h2>
+      <div id="groups"></div>
+    </section>
+    <section><canvas id="timeline"></canvas></section>
+  </div>
+</main>
+
+<footer id="runs"></footer>
+
+<script>
+const C = { bg: '#121314', line: '#25272a', line2: '#34373b', ink: '#ebe6db', ink2: '#9f9b93', ink3: '#64615c', amber: '#e5a03c', green: '#7fc39e' };
+const ROLE = { control: C.green, ai: C.amber, safety: C.ink };
+const CONDITIONS = [
+  ['control-first', 'Controller above the AI', 'The textbook fix: give control the top priority.'],
+  ['priority', 'AI above the controller', 'The AI runtime’s priority is not ours to choose.'],
+  ['native-sporadic', 'Per-thread budget', 'QNX sporadic scheduling, sized for the AI’s first 2 threads.'],
+  ['keel', 'Per-workload contract', 'KEEL: one 60% budget for the whole AI pool.'],
+];
+const $ = (id) => document.getElementById(id);
+const DEG = 180 / Math.PI, HISTORY_S = 20;
+let latest = null, history = [], lastWall = 0, runs = [], traces = {};
+
+// ------------------------------------------------------------------ data
+const es = new EventSource('/stream');
+es.onmessage = (e) => {
+  const d = JSON.parse(e.data);
+  if (latest && d.t < latest.t - 0.5) history = [];          // a new run started
+  latest = d; lastWall = performance.now();
+  history.push(d); while (history.length && history[0].t < d.t - HISTORY_S) history.shift();
+};
+async function loadRuns() {
+  try {
+    runs = await (await fetch('/api/results')).json();
+    for (const r of runs) {
+      if (traces[r.id]) continue;
+      const res = await fetch(`/api/trace?run=${encodeURIComponent(r.id)}`);
+      traces[r.id] = res.ok ? await res.json() : null;
+    }
+    renderRuns();
+  } catch { /* viewer offline: the banner says so */ }
+}
+loadRuns(); setInterval(loadRuns, 10000);
+
+// ------------------------------------------------------------------ canvas
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, r.width, r.height];
+}
+function txt(ctx, s, x, y, color = C.ink3, align = 'left', size = 10.5, weight = 400) {
+  ctx.font = `${weight} ${size}px 'IBM Plex Mono', monospace`; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y);
+}
+const line = (ctx, x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+
+// ------------------------------------------------------------------ stage
+const trail = [];
+function drawStage() {
+  const [ctx, W, H] = fit($('stage')); ctx.clearRect(0, 0, W, H);
+  const d = latest;
+  const floor = H - 132, scale = Math.min((W - 120) / 5.2, (floor - 150) / 1.2), X = (m) => W / 2 + m * scale;
+
+  // ground, hatched as on an engineering drawing, with a metric scale
+  ctx.strokeStyle = C.line2; ctx.lineWidth = 1; line(ctx, X(-2.6), floor + .5, X(2.6), floor + .5);
+  ctx.strokeStyle = C.line;
+  for (let x = X(-2.6) + 7; x < X(2.6); x += 9) line(ctx, x, floor + 1, x - 7, floor + 8);
+  ctx.strokeStyle = C.ink3;
+  for (let dm = -24; dm <= 24; dm += 2) {
+    const x = Math.round(X(dm / 10)) + .5, major = dm % 10 === 0;
+    line(ctx, x, floor + 12, x, floor + (major ? 22 : 16));
+    if (major) txt(ctx, `${dm / 10 > 0 ? '+' : ''}${dm / 10} m`, x, floor + 36, C.ink3, 'center');
+  }
+  ctx.fillStyle = '#1e1f22'; ctx.fillRect(X(-2.45), floor - 6, X(2.45) - X(-2.45), 6);
+  ctx.fillStyle = C.ink3; [-2.4, 2.4].forEach((s) => ctx.fillRect(X(s) + (s < 0 ? -6 : 1), floor - 26, 5, 20));
+
+  if (!d) { txt(ctx, 'waiting for the target', W / 2, floor / 2, C.ink3, 'center', 12); return; }
+
+  const cw = 0.44 * scale, ch = 0.15 * scale, cx = X(d.x), cy = floor - 6 - ch - 7;
+  const px = cx, py = cy + 3, len = 1.0 * scale;
+  const tx = px + len * Math.sin(d.th), ty = py - len * Math.cos(d.th);
+
+  ctx.setLineDash([2, 5]); ctx.strokeStyle = C.line2; line(ctx, px + .5, py, px + .5, py - len - 24); ctx.setLineDash([]);
+  const ar = len * 0.3; ctx.strokeStyle = d.lost ? C.amber : C.ink3; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(px, py, ar, -Math.PI / 2, -Math.PI / 2 + d.th, d.th < 0); ctx.stroke();
+  txt(ctx, `${(d.th * DEG).toFixed(1)}°`, px + (d.th >= 0 ? 12 : -12), py - ar - 10, d.lost ? C.amber : C.ink2, d.th >= 0 ? 'left' : 'right', 11.5);
+
+  trail.push([d.x + Math.sin(d.th), Math.cos(d.th)]); if (trail.length > 20) trail.shift();
+  for (let i = 1; i < trail.length; i++) {
+    ctx.strokeStyle = `rgba(235,230,219,${0.03 + 0.12 * i / trail.length})`;
+    line(ctx, X(trail[i - 1][0]), py - trail[i - 1][1] * scale, X(trail[i][0]), py - trail[i][1] * scale);
+  }
+  ctx.fillStyle = C.bg; ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2;
+  [-0.3, 0.3].forEach((f) => { ctx.beginPath(); ctx.arc(cx + f * cw, floor - 12, 6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); });
+  ctx.fillStyle = '#202125'; ctx.fillRect(cx - cw / 2, cy, cw, ch);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.strokeRect(Math.round(cx - cw / 2) + .5, Math.round(cy) + .5, Math.round(cw), Math.round(ch));
+  ctx.strokeStyle = C.line2; line(ctx, cx - cw / 2 + 8, cy + ch - 6.5, cx + cw / 2 - 8, cy + ch - 6.5);
+  ctx.strokeStyle = d.lost ? C.amber : C.ink; ctx.lineWidth = 6; ctx.lineCap = 'round'; line(ctx, px, py, tx, ty); ctx.lineCap = 'butt';
+  ctx.fillStyle = C.bg; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px, py, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+
+  if (Math.abs(d.force) > 0.05) {
+    const s = Math.sign(d.force), L = Math.min(1, Math.abs(d.force) / 30) * 140, x0 = cx + s * (cw / 2 + 10), y = cy + ch / 2;
+    ctx.strokeStyle = C.green; ctx.fillStyle = C.green; ctx.lineWidth = 1.5; line(ctx, x0, y, x0 + s * L, y);
+    ctx.beginPath(); ctx.moveTo(x0 + s * (L + 7), y); ctx.lineTo(x0 + s * L, y - 4); ctx.lineTo(x0 + s * L, y + 4); ctx.fill();
+    txt(ctx, `${Math.abs(d.force).toFixed(1)} N`, x0 + s * (L + 14), y + 4, C.green, s > 0 ? 'left' : 'right');
+  }
+
+  [['θ', `${(d.th * DEG).toFixed(2)}°`], ['x', `${d.x.toFixed(3)} m`], ['F', `${d.force.toFixed(2)} N`], ['t', `${d.t.toFixed(1)} s`]]
+    .forEach(([k, v], i) => { txt(ctx, k, 36, 48 + i * 21, C.ink3, 'left', 11.5); txt(ctx, v, 150, 48 + i * 21, C.ink, 'right', 11.5); });
+  txt(ctx, d.src === 'keel_plant' ? 'PLANT ON QNX · 2 kHz RK4 · PRIORITY 63' : 'PLANT ON HOST · DEVELOPMENT MODE', W - 36, 48, C.ink3, 'right');
+  txt(ctx, `seed ${d.seed} · identical disturbance in every condition`, W - 36, 69, C.ink3, 'right');
+
+  if (d.lost) {
+    ctx.fillStyle = C.amber; ctx.fillRect(W / 2 - 160, 36, 320, 38);
+    txt(ctx, `BALANCE LOST  ·  t = ${d.lostAt.toFixed(2)} s`, W / 2, 60, C.bg, 'center', 12.5, 500);
+  }
+
+  const hy = H - 58, x0 = 36, x1 = W - 36;
+  txt(ctx, 'CONTROLLER HEARTBEAT', x0, hy - 12, C.ink3); txt(ctx, 'one mark per command received  ·  2 s', x1, hy - 12, C.ink3, 'right');
+  ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + .5, hy + .5, x1 - x0, 26);
+  ctx.strokeStyle = C.green; ctx.beginPath();
+  for (const ago of d.pulses ?? []) { const x = Math.round(x1 - ago / 2000 * (x1 - x0)) + .5; ctx.moveTo(x, hy + 5); ctx.lineTo(x, hy + 22); }
+  ctx.stroke();
+}
+
+// ------------------------------------------------------------------ live timeline
+function drawTimeline() {
+  const [ctx, W, H] = fit($('timeline')); ctx.clearRect(0, 0, W, H);
+  txt(ctx, 'LAST 20 SECONDS', 32, 30, C.ink3, 'left', 10.5, 500);
+  if (history.length < 2) return;
+  const t1 = history.at(-1).t, t0 = t1 - HISTORY_S, x0 = 32, x1 = W - 32, T = (t) => x0 + (t - t0) / HISTORY_S * (x1 - x0);
+  const lanes = [
+    ['pole angle  ±30°', (d) => d.th * DEG, -30, 30, C.ink, true],
+    ['controller commands / s', (d) => d.cmdRate, 0, 220, C.green],
+    ['AI threads', (d) => d.telemetry?.groups?.find((g) => g.role === 'ai')?.threads, 0, 9, C.amber, false, true],
+  ];
+  const top = 48, lh = (H - top - 12) / (lanes.length + 1);
+  lanes.forEach(([name, get, lo, hi, color, zero, step], i) => {
+    const y0 = top + i * lh + 16, y1 = top + (i + 1) * lh - 6, Y = (v) => y1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (y1 - y0);
+    txt(ctx, name, x0, y0 - 5, C.ink3);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; line(ctx, x0, Math.round(y1) + .5, x1, Math.round(y1) + .5);
+    if (zero) { ctx.setLineDash([2, 4]); ctx.strokeStyle = C.line2; line(ctx, x0, Y(0), x1, Y(0)); ctx.setLineDash([]); }
+    ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.beginPath(); let pen = false, py = 0;
+    for (const d of history) {
+      const v = get(d); if (v == null) { pen = false; continue; }
+      const x = T(d.t), y = Y(v);
+      if (!pen) ctx.moveTo(x, y); else if (step) { ctx.lineTo(x, py); ctx.lineTo(x, y); } else ctx.lineTo(x, y);
+      pen = true; py = y;
+    }
+    ctx.stroke();
+  });
+  const i = lanes.length, y0 = top + i * lh + 16, y1 = top + (i + 1) * lh - 6;
+  txt(ctx, 'CPU share 0–100%  ·  control  monitor  AI', x0, y0 - 5, C.ink3);
+  ctx.strokeStyle = C.line; ctx.lineWidth = 1; line(ctx, x0, Math.round(y1) + .5, x1, Math.round(y1) + .5);
+  for (const [role, color] of [['ai', C.amber], ['safety', C.ink], ['control', C.green]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.beginPath(); let pen = false;
+    for (const d of history) {
+      const g = d.telemetry && d.telemetry.ageMs < 1500 ? d.telemetry.groups?.find((q) => q.role === role) : null;
+      if (!g) { pen = false; continue; }
+      const y = y1 - Math.min(1, g.cpu) * (y1 - y0); pen ? ctx.lineTo(T(d.t), y) : ctx.moveTo(T(d.t), y); pen = true;
+    }
+    ctx.stroke();
+  }
+}
+
+// ------------------------------------------------------------------ rail panels
+function ro(id, v, bad) { const el = $(id); el.classList.toggle('bad', !!bad); el.querySelector('.v').textContent = v ?? '—'; }
+function longestGap(p) {
+  if (!p?.length) return null;
+  const s = [...p].sort((a, b) => a - b); let g = s[0];
+  for (let i = 1; i < s.length; i++) g = Math.max(g, s[i] - s[i - 1]);
+  return g;
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+const condName = (c) => {
+  const i = CONDITIONS.findIndex(([k]) => k === c);
+  return i < 0 ? '<em>—</em>Development run, not an experiment' : `<em>0${i + 1}</em>${CONDITIONS[i][1]}`;
+};
+
+function renderRail() {
+  const d = latest, silent = !d || performance.now() - lastWall > 1500;
+  $('banner').classList.toggle('show', silent);
+  $('banner').textContent = d ? 'No data from the target for more than 1.5 s. Figures show the last values received.'
+                              : 'Waiting for the target. Start a run with: tools/target.sh run <condition>';
+  if (!d) return;
+  const tel = d.telemetry, fresh = tel && tel.ageMs < 1500, host = tel?.host;
+  // In the live demo the arrangement changes mid-run: show what keeld reports, not a label.
+  $('cond').innerHTML = d.condition === 'live'
+    ? (fresh && tel.mode === 'keel' ? '<em>LIVE</em>Per-workload contract enforced' : '<em>LIVE</em>Per-thread budgets only')
+    : condName(d.condition);
+  $('target').innerHTML = `${host ? `<b>${esc(host.os)}</b> · ${esc(host.arch)} · ${host.cpus} CPU` : 'target —'}<br>run ${d.t.toFixed(1)} / ${d.duration ?? '—'} s · seed ${d.seed}`;
+  $('ctlDesc').textContent = d.ctl?.periodUs ? `${(1e6 / d.ctl.periodUs).toFixed(0)} Hz · ${(d.ctl.cpuUs / 1000).toFixed(2)} ms CPU per cycle` : '';
+  ro('rRate', d.cmdRate, d.cmdRate < 190);
+  const g = longestGap(d.pulses); ro('rGap', g == null ? '>2000' : g.toFixed(0), g == null || g > 50);
+  ro('rMiss', d.ctl ? d.ctl.misses : null, d.ctl?.misses > 0);
+
+  $('telDesc').textContent = fresh ? `keeld · ${tel.mode === 'keel' ? 'enforcing' : 'observing only'} · ${tel.windowMs} ms window` : 'share of the whole machine';
+  if (!fresh) { $('groups').innerHTML = `<p class="empty">No measurements from keeld${tel ? ` for ${(tel.ageMs / 1000).toFixed(1)} s` : ''}.</p>`; return; }
+  const contracts = Object.fromEntries((tel.contracts ?? []).map((c) => [c.name, c]));
+  $('groups').innerHTML = tel.groups.map((w) => {
+    const color = ROLE[w.role] ?? C.ink2, c = contracts[w.name] ?? {}, mark = w.contract?.share ?? w.contract?.need;
+    const tids = w.tids ?? [];
+    const dots = tids.map((t) => `<i title="tid ${t.tid} · ${t.policy} ${t.prio}${t.budgetUs ? ` · ${t.budgetUs} µs` : ''}" style="${t.policy === 'SPORADIC' ? `background:${color};` : ''}border:1px solid ${color}"></i>`).join('');
+    const budget = tids[0]?.budgetUs ? ` · ${(tids[0].budgetUs / 1000).toFixed(2)} ms each` : '';
+    const terms = w.contract?.share != null ? `limit ${(w.contract.share * 100).toFixed(0)}%` : w.contract?.need != null ? `needs ${(w.contract.need * 100).toFixed(1)}%` : '';
+    return `<div class="wl">
+      <div class="n">${esc(w.name)}<i>${esc(w.policy)} ${w.prio} · ${terms}</i></div>
+      <div class="st ${esc(c.status ?? '')}">${esc((c.status ?? '').toUpperCase())}</div>
+      <div class="bar"><b style="width:${Math.min(100, w.cpu * 100)}%;background:${color}"></b>${mark != null ? `<u style="left:${mark * 100}%"></u>` : ''}</div>
+      <div class="meta"><span class="threads">${dots}</span><span>${w.threads} thr${budget} &nbsp; <span class="pct">${(w.cpu * 100).toFixed(1)}%</span></span></div>
+      ${c.status === 'starved' || c.status === 'violated' ? `<div class="why">${esc(c.reason)}</div>` : ''}
+    </div>`;
+  }).join('') + (tel.rejected ?? []).map((r) => `<p class="refused"><b>ADMISSION REFUSED</b><br>${esc(r.reason)}</p>`).join('');
+}
+
+// ------------------------------------------------------------------ the experiment: recorded runs
+function renderRuns() {
+  $('runs').innerHTML = CONDITIONS.map(([key, title, desc], i) => {
+    const rs = runs.filter((r) => r.condition === key), held = rs.filter((r) => !r.balanceLost).length, last = rs.at(-1);
+    const verdict = !rs.length ? '<span class="verdict none">not yet run</span>'
+      : held === rs.length ? '<span class="verdict held">HELD</span>'
+      : `<span class="verdict fell">FELL${last.balanceLost ? ` · ${last.lostAtS.toFixed(1)} s` : ''}</span>`;
+    const avg = (f) => { const v = rs.map(f).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const mon = avg((r) => r.monitorMissPct), ai = avg((r) => r.aiCpuMean);
+    const nums = rs.length ? `held in ${held} of ${rs.length} runs<br>monitor misses ${mon == null ? '—' : mon.toFixed(1) + '%'} · AI ${ai == null ? '—' : (ai * 100).toFixed(0) + '%'} CPU` : '';
+    return `<div class="run">
+      <div class="hd"><span class="cap"><em>0${i + 1}</em>${title}</span></div>
+      <div class="desc">${desc}</div>
+      <div class="plot"><canvas data-run="${last ? esc(last.id) : ''}"></canvas></div>
+      <div class="out">${verdict}<span class="nums">${nums}</span></div>
+    </div>`;
+  }).join('');
+}
+renderRuns();
+function drawRunPlots() {
+  document.querySelectorAll('.run').forEach((el, i) => el.classList.toggle('live', latest?.condition === CONDITIONS[i][0]));
+  document.querySelectorAll('.run canvas').forEach((cv) => {
+    const [ctx, W, H] = fit(cv); ctx.clearRect(0, 0, W, H);
+    const tr = traces[cv.dataset.run], r = runs.find((x) => x.id === cv.dataset.run);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.setLineDash([2, 4]); line(ctx, 0, H / 2, W, H / 2); ctx.setLineDash([]);
+    if (!tr?.length) return;
+    const tmax = Math.max(r?.seconds ?? 0, tr.at(-1)[0]), X = (t) => t / tmax * W, Y = (th) => H / 2 - Math.max(-1, Math.min(1, th * DEG / 30)) * (H / 2 - 2);
+    if (r?.balanceLost) { const lx = X(r.lostAtS); ctx.fillStyle = 'rgba(229,160,60,.08)'; ctx.fillRect(lx, 0, W - lx, H); }
+    ctx.strokeStyle = r?.balanceLost ? C.amber : C.green; ctx.lineWidth = 1.2; ctx.beginPath();
+    tr.forEach(([t, th], k) => (k ? ctx.lineTo(X(t), Y(th)) : ctx.moveTo(X(t), Y(th)))); ctx.stroke();
+    txt(ctx, '±30°', 0, 10, C.ink3, 'left', 9.5); txt(ctx, `${tmax.toFixed(0)} s`, W, H - 2, C.ink3, 'right', 9.5);
+  });
+}
+
+function frame() { drawStage(); drawTimeline(); renderRail(); drawRunPlots(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
